@@ -1,0 +1,255 @@
+import React, { useMemo, useState } from 'react';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { supabase, isSupabaseConfigured } from './src/lib/supabase';
+import { translations } from './src/i18n/translations';
+import { seedListings } from './src/data/seedListings';
+
+const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Other'];
+const COLORS = { navy: '#172B4D', green: '#16A36A', bg: '#F7F8FA', muted: '#6B7280', line: '#E5E7EB', white: '#FFFFFF' };
+
+function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
+
+export default function App() {
+  const [language, setLanguage] = useState('es');
+  const [tab, setTab] = useState('home');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
+  const [favorites, setFavorites] = useState([]);
+  const [listings, setListings] = useState(seedListings);
+  const [selected, setSelected] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
+  const [authOpen, setAuthOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [user, setUser] = useState(null);
+  const t = translations[language];
+
+  const visibleListings = useMemo(() => listings.filter(item => {
+    const matchesQuery = (item.title + ' ' + item.city + ' ' + item.state + ' ' + item.category).toLowerCase().includes(query.toLowerCase());
+    const matchesCategory = category === 'All' || item.category === category;
+    const matchesTab = tab !== 'favorites' || favorites.includes(item.id);
+    return matchesQuery && matchesCategory && matchesTab;
+  }), [listings, query, category, tab, favorites]);
+
+  const toggleFavorite = (id) => setFavorites(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+
+  async function signIn() {
+    if (!isSupabaseConfigured) {
+      Alert.alert(t.demoTitle, t.backendSetup);
+      return;
+    }
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return Alert.alert(t.error, error.message);
+    setUser(data.user);
+    setAuthOpen(false);
+  }
+
+  async function signUp() {
+    if (!isSupabaseConfigured) {
+      Alert.alert(t.demoTitle, t.backendSetup);
+      return;
+    }
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) return Alert.alert(t.error, error.message);
+    setUser(data.user);
+    setAuthOpen(false);
+    Alert.alert(t.checkEmail, t.confirmEmail);
+  }
+
+  async function publishListing() {
+    if (!form.title.trim() || !form.price || !form.city.trim() || !form.state.trim()) {
+      return Alert.alert(t.missingFields, t.requiredFields);
+    }
+    const item = {
+      id: 'local-' + Date.now(), title: form.title.trim(), price: Number(form.price),
+      description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
+      category: form.category, seller: user?.email || 'MercadoUSA member',
+      image: 'https://images.unsplash.com/photo-1491553895911-0055eca6402d?w=900',
+      created_at: new Date().toISOString()
+    };
+    if (isSupabaseConfigured && user) {
+      const { error } = await supabase.from('listings').insert({
+        title: item.title, price: item.price, description: item.description,
+        city: item.city, state: item.state, category: item.category, seller_id: user.id
+      });
+      if (error) return Alert.alert(t.error, error.message);
+    }
+    setListings(prev => [item, ...prev]);
+    setForm({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
+    setCreateOpen(false);
+    setTab('home');
+    Alert.alert(t.published, t.localDemoNotice);
+  }
+
+  function reportListing() {
+    Alert.alert(t.reportTitle, t.reportBody, [
+      { text: t.cancel, style: 'cancel' },
+      { text: t.sendReport, onPress: () => Alert.alert(t.thanks, t.reportReceived) }
+    ]);
+  }
+
+  const Header = () => (
+    <View style={styles.header}>
+      <View>
+        <Text style={styles.brand}>Mercado<Text style={{color: COLORS.green}}>USA</Text></Text>
+        <Text style={styles.tagline}>{t.tagline}</Text>
+      </View>
+      <View style={{flexDirection:'row', alignItems:'center', gap:10}}>
+        <TouchableOpacity style={styles.langPill} onPress={() => setLanguage(language === 'es' ? 'en' : 'es')}>
+          <Text style={styles.langText}>{language.toUpperCase()}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.avatar} onPress={() => setAuthOpen(true)}>
+          <Ionicons name="person-outline" size={19} color={COLORS.navy}/>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const ListingCard = ({ item }) => (
+    <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} activeOpacity={0.9}>
+      <View>
+        <Image source={{uri: item.image}} style={styles.productImage}/>
+        <TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
+          <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
+        </TouchableOpacity>
+      </View>
+      <View style={styles.cardInfo}>
+        <Text style={styles.price}>{money(item.price)}</Text>
+        <Text style={styles.productTitle} numberOfLines={2}>{item.title}</Text>
+        <Text style={styles.location}><Ionicons name="location-outline" size={12}/> {item.city}, {item.state}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar style="dark"/>
+      <Header/>
+      {tab === 'profile' ? (
+        <ScrollView contentContainerStyle={styles.page}>
+          <Text style={styles.sectionTitle}>{t.myAccount}</Text>
+          <View style={styles.profileBox}>
+            <View style={styles.bigAvatar}><Ionicons name="person" size={30} color={COLORS.navy}/></View>
+            <Text style={styles.profileName}>{user?.email || t.guest}</Text>
+            <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
+            <TouchableOpacity style={styles.primaryButton} onPress={() => setAuthOpen(true)}><Text style={styles.primaryText}>{user ? t.account : t.signInRegister}</Text></TouchableOpacity>
+          </View>
+          <Text style={styles.sectionTitle}>{t.safetyTitle}</Text>
+          <Text style={styles.bodyText}>{t.safetyText}</Text>
+          <Text style={styles.sectionTitle}>{t.about}</Text>
+          <Text style={styles.bodyText}>{t.aboutText}</Text>
+          <Text style={styles.smallNote}>{t.demoFootnote}</Text>
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+          {tab === 'home' && <>
+            <Text style={styles.heroTitle}>{t.hero}</Text>
+            <Text style={styles.heroSub}>{t.heroSub}</Text>
+            <View style={styles.searchBox}>
+              <Ionicons name="search" size={19} color={COLORS.muted}/>
+              <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor="#9CA3AF" style={styles.searchInput}/>
+              {query.length > 0 && <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={18} color={COLORS.muted}/></TouchableOpacity>}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || c}</Text></TouchableOpacity>)}
+            </ScrollView>
+          </>}
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>{tab === 'favorites' ? t.savedItems : t.recentListings}</Text>
+            <Text style={styles.count}>{visibleListings.length} {t.items}</Text>
+          </View>
+          <View style={styles.grid}>
+            {visibleListings.map(item => <View key={item.id} style={styles.gridItem}><ListingCard item={item}/></View>)}
+          </View>
+          {visibleListings.length === 0 && <Text style={styles.empty}>{t.noResults}</Text>}
+          <View style={styles.adPlaceholder}>
+            <Text style={styles.adLabel}>{t.adLabel}</Text>
+            <Text style={styles.adText}>{t.adPlaceholder}</Text>
+          </View>
+        </ScrollView>
+      )}
+      <View style={styles.tabBar}>
+        <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
+        <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
+        <TouchableOpacity style={styles.sellButton} onPress={() => user ? setCreateOpen(true) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#fff"/></TouchableOpacity>
+        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => Alert.alert(t.comingSoon, t.chatSetup)}/>
+        <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
+      </View>
+
+      <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
+        {selected && <SafeAreaView style={styles.modalSafe}>
+          <ScrollView>
+            <Image source={{uri:selected.image}} style={styles.detailImage}/>
+            <View style={styles.detailContent}>
+              <TouchableOpacity style={styles.closeButton} onPress={() => setSelected(null)}><Ionicons name="close" size={24}/></TouchableOpacity>
+              <Text style={styles.detailPrice}>{money(selected.price)}</Text>
+              <Text style={styles.detailTitle}>{selected.title}</Text>
+              <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
+              <Text style={styles.sectionTitle}>{t.description}</Text>
+              <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
+              <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
+              <Text style={styles.muted}>{t.seller}: {selected.seller || t.member}</Text>
+              <TouchableOpacity style={styles.primaryButton} onPress={() => Alert.alert(t.contactSeller, t.chatSetup)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
+            </View>
+          </ScrollView>
+        </SafeAreaView>}
+      </Modal>
+
+      <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
+        <SafeAreaView style={styles.modalSafe}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{flex:1}}>
+            <ScrollView contentContainerStyle={styles.formPage}>
+              <TouchableOpacity onPress={() => setCreateOpen(false)} style={styles.back}><Ionicons name="arrow-back" size={22}/><Text>{t.back}</Text></TouchableOpacity>
+              <Text style={styles.sectionTitle}>{t.createListing}</Text>
+              <Text style={styles.muted}>{t.freeListing}</Text>
+              <Field label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
+              <Field label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
+              <Field label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
+              <Field label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
+              <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
+              <Text style={styles.fieldLabel}>{t.category}</Text>
+              <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||c}</Text></TouchableOpacity>)}</View>
+              <Text style={styles.smallNote}>{t.photoNote}</Text>
+              <TouchableOpacity style={styles.primaryButton} onPress={publishListing}><Text style={styles.primaryText}>{t.publishFree}</Text></TouchableOpacity>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal visible={authOpen} animationType="slide" transparent onRequestClose={() => setAuthOpen(false)}>
+        <View style={styles.overlay}><View style={styles.authCard}>
+          <TouchableOpacity style={styles.closeAuth} onPress={() => setAuthOpen(false)}><Ionicons name="close" size={22}/></TouchableOpacity>
+          <Text style={styles.sectionTitle}>{t.welcome}</Text>
+          <Text style={styles.muted}>{t.authSubtitle}</Text>
+          <Field label={t.email} value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"/>
+          <Field label={t.password} value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry/>
+          <TouchableOpacity style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.secondaryButton} onPress={signUp}><Text style={styles.secondaryText}>{t.createAccount}</Text></TouchableOpacity>
+          <Text style={styles.smallNote}>{t.backendSetup}</Text>
+        </View></View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+function Tab({icon,label,active,onPress}) {
+  return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;
+}
+function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry}) {
+  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
+}
+
+const styles = StyleSheet.create({
+  safe:{flex:1,backgroundColor:COLORS.bg}, header:{paddingHorizontal:18,paddingTop:8,paddingBottom:13,backgroundColor:'#fff',flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:COLORS.line},
+  brand:{fontSize:25,fontWeight:'900',letterSpacing:-1,color:COLORS.navy},tagline:{fontSize:11,color:COLORS.muted,marginTop:1},langPill:{borderWidth:1,borderColor:COLORS.line,borderRadius:20,paddingHorizontal:11,paddingVertical:6},langText:{fontWeight:'800',fontSize:11,color:COLORS.navy},avatar:{width:36,height:36,borderRadius:18,backgroundColor:'#EFF3F8',alignItems:'center',justifyContent:'center'},
+  page:{padding:16,paddingBottom:26},heroTitle:{fontSize:25,fontWeight:'900',color:COLORS.navy,marginTop:6},heroSub:{fontSize:13,color:COLORS.muted,marginTop:5,marginBottom:15},searchBox:{height:48,borderRadius:13,backgroundColor:'#fff',borderWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',paddingHorizontal:13,gap:9},searchInput:{flex:1,fontSize:14,color:COLORS.navy},
+  categories:{marginTop:14,marginBottom:8,flexGrow:0},categoryPill:{paddingHorizontal:14,paddingVertical:9,borderRadius:22,backgroundColor:'#fff',borderWidth:1,borderColor:COLORS.line,marginRight:7},categoryActive:{backgroundColor:COLORS.navy,borderColor:COLORS.navy},categoryText:{fontSize:12,fontWeight:'700',color:COLORS.muted},categoryTextActive:{color:'#fff'},
+  sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:15,marginBottom:12},sectionTitle:{fontSize:19,fontWeight:'900',color:COLORS.navy},count:{fontSize:12,color:COLORS.muted},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'},gridItem:{width:'48.5%',marginBottom:12},card:{backgroundColor:'#fff',borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:COLORS.line},productImage:{width:'100%',height:125,backgroundColor:'#E9EDF2'},heart:{position:'absolute',right:8,top:8,width:31,height:31,borderRadius:16,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},cardInfo:{padding:10},price:{fontSize:17,fontWeight:'900',color:COLORS.navy},productTitle:{fontSize:12,fontWeight:'700',color:'#374151',marginTop:4,minHeight:32},location:{fontSize:10,color:COLORS.muted,marginTop:7},empty:{textAlign:'center',color:COLORS.muted,padding:30},
+  adPlaceholder:{marginTop:15,padding:13,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:'#CBD5E1',backgroundColor:'#F1F5F9'},adLabel:{fontSize:9,color:COLORS.muted,fontWeight:'800',letterSpacing:1},adText:{fontSize:12,color:COLORS.muted,marginTop:5},
+  tabBar:{height:66,backgroundColor:'#fff',borderTopWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',paddingBottom:5},tab:{alignItems:'center',justifyContent:'center',minWidth:55,gap:3},tabLabel:{fontSize:9,color:COLORS.muted,fontWeight:'700'},sellButton:{width:48,height:48,borderRadius:16,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',marginTop:-20,elevation:4},
+  modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#E9EDF2'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:'#EAF7F0',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:'#fff',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:'#4B5563',lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:'#fff',borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:'#fff',borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#EFF3F8',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:'#fff',borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
+});

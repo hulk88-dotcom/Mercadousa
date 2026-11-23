@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "MercadoUSA",
+    "slug": "mercadousa",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": { "backgroundColor": "#F7F8FA" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.tumarca.mercadousa" },
+    "android": { "package": "com.tumarca.mercadousa" }
+  }
+}
