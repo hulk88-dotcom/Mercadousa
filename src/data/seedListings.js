@@ -1,3 +1,1 @@
-const seedListings = [];
-
-export default seedListings;
+export const seedListings = [];
