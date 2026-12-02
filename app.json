@@ -2,6 +2,7 @@
   "expo": {
     "name": "MercadoUSA",
     "slug": "mercadousa",
+    "scheme": "mercadousa",
     "owner": "mercadousa-app",
     "version": "1.0.0",
     "orientation": "portrait",
