@@ -79,6 +79,18 @@ export default function App() {
   }
 
   async function publishListing() {
+        const { data, error: sessionError } =
+      await supabase.auth.getUser();
+
+    if (sessionError || !data?.user) {
+      setUser(null);
+      setCreateOpen(false);
+      setAuthOpen(true);
+      return Alert.alert(
+        'Sesión requerida',
+        'Inicia sesión nuevamente para publicar.'
+      );
+    }
     if (!form.title.trim() || !form.price || !form.city.trim() || !form.state.trim()) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
@@ -92,7 +104,7 @@ export default function App() {
     if (isSupabaseConfigured && user) {
       const { error } = await supabase.from('listings').insert({
         title: item.title, price: item.price, description: item.description,
-        city: item.city, state: item.state, category: item.category, seller_id: user.id
+        city: item.city, state: item.state, category: item.category, seller_id: data.user.id
       });
       if (error) return Alert.alert(t.error, error.message);
     }
