@@ -16,6 +16,16 @@
     "android": {
       "package": "com.tumarca.mercadousa"
     },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25"
+          }
+        }
+      ]
+    ],
     "extra": {
       "eas": {
         "projectId": "8b8f49ca-a96c-4d04-833a-95e1da89f014"
