@@ -67,15 +67,26 @@ export default function App() {
   }
 
   async function signUp() {
-    if (!isSupabaseConfigured) {
-      Alert.alert(t.demoTitle, t.backendSetup);
-      return;
-    }
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return Alert.alert(t.error, error.message);
-    setUser(data.user);
-    setAuthOpen(false);
+  if (!isSupabaseConfigured) {
+    Alert.alert(t.demoTitle, t.backendSetup);
+    return;
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password
+  });
+
+  if (error) {
+    return Alert.alert(t.error, error.message);
+  }
+
+  setUser(data.session?.user || null);
+  setAuthOpen(false);
+
+  if (!data.session) {
     Alert.alert(t.checkEmail, t.confirmEmail);
+  }
   }
 
   async function publishListing() {
