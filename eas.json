@@ -1,11 +1,14 @@
 {
   "build": {
     "preview": {
+      "node": "22.16.0",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       }
     },
-    "production": {}
+    "production": {
+      "node": "22.16.0"
+    }
   }
 }
