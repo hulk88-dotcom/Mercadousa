@@ -260,7 +260,9 @@ export default function App() {
           <Field label={t.password} value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry/>
           <TouchableOpacity style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity>
           <TouchableOpacity style={styles.secondaryButton} onPress={signUp}><Text style={styles.secondaryText}>{t.createAccount}</Text></TouchableOpacity>
-          <Text style={styles.smallNote}>{t.backendSetup}</Text>
+          {!isSupabaseConfigured && (
+  <Text style={styles.smallNote}>{t.backendSetup}</Text>
+)}
         </View></View>
       </Modal>
     </SafeAreaView>
