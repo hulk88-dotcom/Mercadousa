@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
@@ -25,7 +25,80 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [user, setUser] = useState(null);
+  const [resetOpen, setResetOpen] = useState(false);
+const [newPassword, setNewPassword] = useState('');
   const t = translations[language];
+  async function resetPassword() {
+  if (!email.trim()) {
+    return Alert.alert('Aviso', 'Escribe tu correo electrónico.');
+  }
+
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    email.trim(),
+    { redirectTo: 'mercadousa://reset-password' }
+  );
+
+  if (error) {
+    return Alert.alert('Error', error.message);
+  }
+
+  Alert.alert('Revisa tu correo', 'Te enviamos un enlace para recuperar tu contraseña.');
+  }async function updatePassword() {
+  if (newPassword.length < 8) {
+    return Alert.alert('Aviso', 'Usa al menos 8 caracteres.');
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword
+  });
+
+  if (error) {
+    return Alert.alert('Error', error.message);
+  }
+
+  setNewPassword('');
+  setResetOpen(false);
+  Alert.alert('Listo', 'Contraseña actualizada correctamente.');
+  }useEffect(() => {
+  if (!isSupabaseConfigured) return;
+
+  async function handleRecovery(url) {
+    if (!url || !url.startsWith('mercadousa://reset-password')) return;
+
+    const params = new URLSearchParams(
+      url.split('#')[1] || ''
+    );
+
+    const access_token = params.get('access_token');
+    const refresh_token = params.get('refresh_token');
+
+    if (params.get('type') !== 'recovery') return;
+
+    if (access_token && refresh_token) {
+      const { data, error } = await supabase.auth.setSession({
+        access_token,
+        refresh_token
+      });
+
+      if (error) {
+        return Alert.alert('Error', error.message);
+      }
+
+      setUser(data.user);
+      setAuthOpen(false);
+      setResetOpen(true);
+    }
+  }
+
+  Linking.getInitialURL().then(handleRecovery);
+
+  const subscription = Linking.addEventListener(
+    'url',
+    ({ url }) => handleRecovery(url)
+  );
+
+  return () => subscription.remove();
+}, []);
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
@@ -270,12 +343,41 @@ export default function App() {
           <Field label={t.email} value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"/>
           <Field label={t.password} value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry/>
           <TouchableOpacity style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity>
-          <TouchableOpacity style={styles.secondaryButton} onPress={signUp}><Text style={styles.secondaryText}>{t.createAccount}</Text></TouchableOpacity>
+<TouchableOpacity style={styles.secondaryButton} onPress={signUp}>
+  <Text style={styles.secondaryText}>{t.createAccount}</Text>
+</TouchableOpacity>
+
+<TouchableOpacity style={styles.secondaryButton} onPress={resetPassword}>
+  <Text style={styles.secondaryText}>
+    {language === 'es' ? '¿Olvidaste tu contraseña?' : 'Forgot password?'}
+  </Text>
+</TouchableOpacity>
           {!isSupabaseConfigured && (
   <Text style={styles.smallNote}>{t.backendSetup}</Text>
 )}
         </View></View>
       </Modal>
+          <Modal visible={resetOpen} animationType="slide" transparent onRequestClose={() => setResetOpen(false)}>
+  <View style={styles.overlay}>
+    <View style={styles.authCard}>
+      <Text style={styles.sectionTitle}>
+        {language === 'es' ? 'Nueva contraseña' : 'New password'}
+      </Text>
+      <Field
+        label={language === 'es' ? 'Contraseña' : 'Password'}
+        value={newPassword}
+        onChangeText={setNewPassword}
+        placeholder="********"
+        secureTextEntry
+      />
+      <TouchableOpacity style={styles.primaryButton} onPress={updatePassword}>
+        <Text style={styles.primaryText}>
+          {language === 'es' ? 'Guardar contraseña' : 'Save password'}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  </View>
+</Modal>
     </SafeAreaView>
   );
 }
