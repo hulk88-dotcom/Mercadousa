@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +26,26 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [user, setUser] = useState(null);
   const t = translations[language];
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
 
+    async function loadListings() {
+      const { data, error } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('status', 'active')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        Alert.alert('Error', error.message);
+        return;
+      }
+
+      setListings(data || []);
+    }
+
+    loadListings();
+  }, [user]);
   const visibleListings = useMemo(() => listings.filter(item => {
     const matchesQuery = (item.title + ' ' + item.city + ' ' + item.state + ' ' + item.category).toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'All' || item.category === category;
