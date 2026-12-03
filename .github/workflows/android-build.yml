@@ -2,7 +2,6 @@ name: MercadoUSA Android APK
 on:
   push:
     branches: [mercadousa-1.1.0]
-    paths: ['.github/workflows/android-build.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +20,8 @@ jobs:
         run: npx expo install --fix
       - name: Verify Expo dependencies
         run: npx expo install --check
+      - name: Verify JavaScript bundle
+        run: npx expo export --platform android
       - name: Build Android APK
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
