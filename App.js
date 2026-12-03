@@ -408,20 +408,12 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
 
       <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
         <SafeAreaView style={styles.modalSafe}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{flex:1}}>
-            <ScrollView contentContainerStyle={styles.formPage}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{flex:1,minHeight:0}}>
+            <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={[styles.formPage,{paddingBottom:32}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" nestedScrollEnabled showsVerticalScrollIndicator>
               <TouchableOpacity onPress={() => setCreateOpen(false)} style={styles.back}><Ionicons name="arrow-back" size={22} color={COLORS.navy}/><Text style={{color:COLORS.navy}}>{t.back}</Text></TouchableOpacity>
-              <Text style={styles.sectionTitle}>{t.createListing}</Text>
+              <Text style={styles.sectionTitle}>{editing?say('Editar producto','Edit product'):t.createListing}</Text>
               <Text style={styles.muted}>{t.freeListing}</Text>
-              <Field label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
-              <Field label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
-              <Field label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
-              <Field label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
-              <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
-              <Field label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
-              <Text style={styles.fieldLabel}>{t.category}</Text>
-              <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
-<TouchableOpacity style={styles.secondaryButton} onPress={pickImage}>
+              <TouchableOpacity style={styles.secondaryButton} onPress={pickImage}>
   <Text style={styles.secondaryText}>
     {language === 'es' ? 'Seleccionar fotografía' : 'Select photo'}
   </Text>
@@ -433,8 +425,16 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
     style={{width: '100%', height: 200, borderRadius: 12, marginTop: 10}}
   />
 )}
-              <TouchableOpacity style={styles.primaryButton} onPress={publishListing}><Text style={styles.primaryText}>{t.publishFree}</Text></TouchableOpacity>
-            </ScrollView>
+              <Field label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
+              <Field label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
+              <Field label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
+              <Field label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
+              <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
+              <Field label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
+              <Text style={styles.fieldLabel}>{t.category}</Text>
+              <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
+</ScrollView>
+            <View style={{paddingHorizontal:20,paddingBottom:12,paddingTop:4,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
