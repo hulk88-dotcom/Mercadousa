@@ -8,7 +8,7 @@ import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 import { translations } from './src/i18n/translations';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
-const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Other'];
+const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Other'];
 const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
@@ -23,6 +23,35 @@ function Marketplace() {
   const [favorites, setFavorites] = useState([]);
   const [listings, setListings] = useState(seedListings);
   const [selected, setSelected] = useState(null);
+  const [threads,setThreads]=useState([]);
+  const [thread,setThread]=useState(null);
+  const [messages,setMessages]=useState([]);
+  const [draft,setDraft]=useState('');
+  const [editing,setEditing]=useState(null);
+  const [zip,setZip]=useState('');
+  const [origin,setOrigin]=useState(null);
+  const [radius,setRadius]=useState(25);
+  const [listingZip,setListingZip]=useState('');
+  const [busy,setBusy]=useState(false);
+  const say=(es,en)=>language==='es'?es:en;
+  async function locate(code){
+    if(!/^\d{5}$/.test(code)) throw new Error(say('Código postal inválido','Invalid ZIP code'));
+    const response=await fetch('https://api.zippopotam.us/us/'+code);
+    if(!response.ok) throw new Error(say('Código postal no encontrado','ZIP code not found'));
+    const data=await response.json(); const p=data.places[0];
+    return {latitude:Number(p.latitude),longitude:Number(p.longitude)};
+  }
+  function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
+  async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select('*').order('created_at',{ascending:false});if(error)Alert.alert('Error',error.message);else setThreads(data||[]);}
+  async function openThread(item){if(!user){setSelected(null);setAuthOpen(true);return;}if(item.seller_id===user.id)return;const q=await supabase.from('conversations').select('*').eq('listing_id',item.id).eq('buyer_id',user.id).maybeSingle();if(q.error)return Alert.alert('Error',q.error.message);let row=q.data;if(!row){const r=await supabase.from('conversations').insert({listing_id:item.id,buyer_id:user.id,seller_id:item.seller_id}).select().single();if(r.error)return Alert.alert('Error',r.error.message);row=r.data;}setSelected(null);setTab('messages');setThread(row);}
+  async function refreshMessages(){if(!thread)return;const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',thread.id).order('created_at');if(!error)setMessages(data||[]);}
+  async function sendMessage(){if(!draft.trim()||!thread||!user||busy)return;setBusy(true);try{const {error}=await supabase.from('messages').insert({conversation_id:thread.id,sender_id:user.id,body:draft.trim()});if(error)throw error;setDraft('');await refreshMessages();}catch(e){Alert.alert('Error',e.message);}finally{setBusy(false);}}
+  useEffect(()=>{if(tab==='messages'&&user)loadThreads();},[tab,user]);
+  useEffect(()=>{setMessages([]);if(!thread)return;refreshMessages();const timer=setInterval(refreshMessages,4000);return()=>clearInterval(timer);},[thread]);
+  useEffect(()=>{setThread(null);setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
+  async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
+  function editListing(item){setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
   const [authOpen, setAuthOpen] = useState(false);
@@ -141,10 +170,10 @@ const [newPassword, setNewPassword] = useState('');
     const matchesQuery = (item.title + ' ' + item.city + ' ' + item.state + ' ' + item.category).toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'All' || item.category === category;
     const matchesTab = tab !== 'favorites' || favorites.includes(item.id);
-    return matchesQuery && matchesCategory && matchesTab;
-  }), [listings, query, category, tab, favorites]);
+    return matchesQuery && matchesCategory && matchesTab && (!origin || (item.latitude != null && item.longitude != null && miles(origin,item)<=radius));
+  }), [listings, query, category, tab, favorites, origin, radius]);
 
-  const toggleFavorite = (id) => setFavorites(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const toggleFavorite = async id => { if(!user)return setAuthOpen(true);const exists=favorites.includes(id);const r=exists?await supabase.from('favorites').delete().eq('user_id',user.id).eq('listing_id',id):await supabase.from('favorites').insert({user_id:user.id,listing_id:id});if(r.error)return Alert.alert('Error',r.error.message);setFavorites(prev=>exists?prev.filter(x=>x!==id):[...prev,id]);};
 
   async function signIn() {
     if (!isSupabaseConfigured) {
@@ -196,7 +225,8 @@ const [newPassword, setNewPassword] = useState('');
     if (!form.title.trim() || !Number.isFinite(Number(form.price)) || Number(form.price) <= 0 || !form.city.trim() || !form.state.trim()) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
-   let imageUrl = null;
+   let imageUrl = editing?.image_urls?.[0] || null;
+let coords={}; if(listingZip){try{coords=await locate(listingZip);}catch(e){return Alert.alert('Error',e.message);}}
 
 if (photo) {
   const filePath = data.user.id + '/' + Date.now() + '.jpg';
@@ -229,17 +259,18 @@ if (photo) {
       created_at: new Date().toISOString()
     };
     if (isSupabaseConfigured && user) {
-      const { error } = await supabase.from('listings').insert({
+      const payload = {
         title: item.title, price: item.price, description: item.description,
     city: item.city,
 state: item.state,
 category: item.category,
 seller_id: data.user.id,
-image_urls: imageUrl ? [imageUrl] : []
-      });
+image_urls: imageUrl ? [imageUrl] : [], ...coords
+      }; const {data:saved,error}=await (editing ? supabase.from('listings').update(payload).eq('id',editing.id).eq('seller_id',data.user.id) : supabase.from('listings').insert(payload)).select().single();
       if (error) return Alert.alert(t.error, error.message);
+      setListings(prev=>[saved,...prev.filter(x=>x.id!==saved.id)]);
     }
-    setListings(prev => [item, ...prev]);
+    setEditing(null);setListingZip('');
     setForm({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
     setPhoto(null);
     setCreateOpen(false);
@@ -292,7 +323,17 @@ image_urls: imageUrl ? [imageUrl] : []
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light"/>
       <Header/>
-      {tab === 'profile' ? (
+      {tab === 'messages' ? (
+  <View style={{flex:1,padding:16}}>
+  <Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>
+  {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
+  <TouchableOpacity onPress={()=>setThread(null)}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
+  <ScrollView style={{flex:1}}>{messages.map(m=><View key={m.id} style={{padding:12,marginVertical:4,borderRadius:12,backgroundColor:m.sender_id===user.id?'#59491D':'#252525'}}><Text style={styles.bodyText}>{m.body}</Text></View>)}</ScrollView>
+  <TextInput style={styles.fieldInput} value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/>
+  <TouchableOpacity style={styles.primaryButton} onPress={sendMessage} disabled={busy}><Text style={styles.primaryText}>{say('Enviar','Send')}</Text></TouchableOpacity>
+  </> : <ScrollView>{threads.map(c=><TouchableOpacity key={c.id} style={styles.profileBox} onPress={()=>setThread(c)}><Text style={styles.bodyText}>{listings.find(x=>x.id===c.listing_id)?.title||say('Conversación','Conversation')}</Text></TouchableOpacity>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
+  </View>
+  ) : tab === 'profile' ? (
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
           <View style={styles.profileBox}>
@@ -317,8 +358,9 @@ image_urls: imageUrl ? [imageUrl] : []
               <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor="#9CA3AF" style={styles.searchInput}/>
               {query.length > 0 && <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={18} color={COLORS.muted}/></TouchableOpacity>}
             </View>
+            <View style={{marginTop:12}}><Text style={styles.fieldLabel}>{say('Buscar cerca de un código postal','Search near ZIP code')}</Text><TextInput style={styles.fieldInput} value={zip} onChangeText={setZip} keyboardType="number-pad" maxLength={5} placeholder="ZIP" placeholderTextColor={COLORS.muted}/><View style={{flexDirection:'row',flexWrap:'wrap'}}>{[1,5,10,25,50,100].map(n=><TouchableOpacity key={n} style={[styles.categoryPill,radius===n&&styles.categoryActive]} onPress={()=>setRadius(n)}><Text style={[styles.categoryText,radius===n&&styles.categoryTextActive]}>{n} mi</Text></TouchableOpacity>)}</View><TouchableOpacity style={styles.primaryButton} onPress={async()=>{try{setOrigin(await locate(zip));}catch(e){Alert.alert('Error',e.message);}}}><Text style={styles.primaryText}>{say('Aplicar distancia','Apply distance')}</Text></TouchableOpacity>{origin&&<TouchableOpacity onPress={()=>setOrigin(null)}><Text style={styles.secondaryText}>{say('Quitar filtro','Clear filter')}</Text></TouchableOpacity>}</View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || c}</Text></TouchableOpacity>)}
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}
             </ScrollView>
           </>}
           <View style={styles.sectionRow}>
@@ -338,8 +380,8 @@ image_urls: imageUrl ? [imageUrl] : []
       <View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
-  <TouchableOpacity style={styles.sellButton} onPress={() => user ? setCreateOpen(true) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
-        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => Alert.alert(t.comingSoon, t.chatSetup)}/>
+  <TouchableOpacity style={styles.sellButton} onPress={() => user ? (setEditing(null),setListingZip(''),setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'}),setPhoto(null),setCreateOpen(true)) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
+        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => setTab('messages')}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>
 
@@ -356,7 +398,8 @@ image_urls: imageUrl ? [imageUrl] : []
               <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
               <Text style={styles.muted}>{t.seller}: {selected.seller || t.member}</Text>
-              <TouchableOpacity style={styles.primaryButton} onPress={() => Alert.alert(t.contactSeller, t.chatSetup)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>
+              {user?.id===selected.seller_id && <><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
             </View>
           </ScrollView>
@@ -375,8 +418,9 @@ image_urls: imageUrl ? [imageUrl] : []
               <Field label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
               <Field label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
               <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
+              <Field label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
               <Text style={styles.fieldLabel}>{t.category}</Text>
-              <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||c}</Text></TouchableOpacity>)}</View>
+              <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
 <TouchableOpacity style={styles.secondaryButton} onPress={pickImage}>
   <Text style={styles.secondaryText}>
     {language === 'es' ? 'Seleccionar fotografía' : 'Select photo'}
