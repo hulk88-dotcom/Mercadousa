@@ -202,7 +202,7 @@ if (photo) {
   );
 
   const { error: uploadError } = await supabase.storage
-    .from('listing photos')
+  .from('Listing-photos')
     .upload(filePath, bytes.buffer, {
       contentType: 'image/jpeg'
     });
@@ -212,7 +212,7 @@ if (photo) {
   }
 
   const { data: publicData } = supabase.storage
-    .from('listing photos')
+    .from('Listing-photos')
     .getPublicUrl(filePath);
 
   imageUrl = publicData.publicUrl;
