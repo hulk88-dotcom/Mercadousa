@@ -17,6 +17,10 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install
+      - name: Align Expo SDK dependencies
+        run: npx expo install --fix
+      - name: Verify Expo dependencies
+        run: npx expo install --check
       - name: Build Android APK
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
