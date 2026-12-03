@@ -56,7 +56,7 @@ function Marketplace() {
   useEffect(()=>{setMessages([]);if(!thread)return;refreshMessages();const timer=setInterval(refreshMessages,4000);return()=>clearInterval(timer);},[thread]);
   useEffect(()=>{setThread(null);setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
-  function editListing(item){setPhoto(null);setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+  function editListing(item){setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
@@ -65,7 +65,9 @@ function Marketplace() {
   const [password, setPassword] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
 const [newPassword, setNewPassword] = useState('');
-  const [photo, setPhoto] = useState(null);
+  const [photo, setPhoto] = useState([]);
+  const [profilePage,setProfilePage]=useState(null);
+  const [profileName,setProfileName]=useState('');
   const t = translations[language];
   const [avatarOpen,setAvatarOpen]=useState(false);
   async function choosePreset(id) {
@@ -96,13 +98,15 @@ const [newPassword, setNewPassword] = useState('');
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: false,
-        quality: 0.7,
+        quality: 0.6,
+        allowsMultipleSelection: true,
+        selectionLimit: Math.max(1,7-photo.length),
         base64: true,
       });
       if (result.canceled) return;
-      const asset = result.assets?.[0];
-      if (!asset?.uri || !asset.base64) throw new Error(say('No se recibió la imagen','No image received'));
-      setPhoto(asset);
+      const assets = result.assets || [];
+      if (!assets.length || assets.some(a=>!a.uri||!a.base64)) throw new Error(say('No se recibió la imagen','No image received'));
+      setPhoto(prev=>[...prev,...assets].slice(0,7));
     } catch (e) {
       Alert.alert(say('No se pudo abrir la foto','Could not open photo'), e.message);
     }
@@ -258,38 +262,24 @@ const [newPassword, setNewPassword] = useState('');
     if (!form.title.trim() || !Number.isFinite(Number(form.price)) || Number(form.price) <= 0 || !form.city.trim() || !form.state.trim()) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
-   let imageUrl = editing?.image_urls?.[0] || null;
-let coords={}; if(listingZip){try{coords=await locate(listingZip);}catch(e){return Alert.alert('Error',e.message);}}
-
-if (photo) {
-  const filePath = data.user.id + '/' + Date.now() + '.jpg';
-
-  if (!photo.base64) return Alert.alert(say('Error de fotografía','Photo error'),say('Selecciona la foto nuevamente','Select the photo again'));
-  const bytes = Uint8Array.from(
-    atob(photo.base64),
-    c => c.charCodeAt(0)
-  );
-
-  const { error: uploadError } = await supabase.storage
-  .from('Listing-photos')
-    .upload(filePath, bytes.buffer, {
-      contentType: 'image/jpeg'
-    });
-
-  if (uploadError) {
-    return Alert.alert('Error', uploadError.message);
-  }
-
-  const { data: publicData } = supabase.storage
-    .from('Listing-photos')
-    .getPublicUrl(filePath);
-
-  imageUrl = publicData.publicUrl;
-} const item = {
+    let imageUrls=[];
+    let coords={}; if(listingZip){try{coords=await locate(listingZip);}catch(e){return Alert.alert('Error',e.message);}}
+    try {
+      for (const [i,asset] of photo.entries()) {
+        if(asset.remote){imageUrls.push(asset.uri);continue;}
+        if(!asset.base64)throw new Error(say('Selecciona la foto nuevamente','Select the photo again'));
+        const path=data.user.id+'/'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2)+'.jpg';
+        const bytes=Uint8Array.from(atob(asset.base64),x=>x.charCodeAt(0));
+        const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
+        if(error)throw error;
+        imageUrls.push(supabase.storage.from('Listing-photos').getPublicUrl(path).data.publicUrl);
+      }
+    } catch(e){return Alert.alert(say('Error de fotografía','Photo error'),e.message);}
+    const item = {
       id: 'local-' + Date.now(), title: form.title.trim(), price: Number(form.price),
       description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
       category: form.category, seller: user?.email || 'MercadoUSA member',
-        image_urls: imageUrl ? [imageUrl] : [],
+        image_urls: imageUrls,
       created_at: new Date().toISOString()
     };
     if (isSupabaseConfigured && user) {
@@ -299,14 +289,14 @@ if (photo) {
 state: item.state,
 category: item.category,
 seller_id: data.user.id,
-image_urls: imageUrl ? [imageUrl] : [], ...coords
+image_urls: imageUrls, ...coords
       }; const {data:saved,error}=await (editing ? supabase.from('listings').update(payload).eq('id',editing.id).eq('seller_id',data.user.id) : supabase.from('listings').insert(payload)).select().single();
       if (error) return Alert.alert(t.error, error.message);
       setListings(prev=>[saved,...prev.filter(x=>x.id!==saved.id)]);
     }
     setEditing(null);setListingZip('');
     setForm({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
-    setPhoto(null);
+    setPhoto([]);
     setCreateOpen(false);
     setTab('home');
     Alert.alert(t.published, t.localDemoNotice);
@@ -386,10 +376,22 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
                 </ScrollView>
               </View>
             </Modal>
-            <Text style={styles.profileName}>{user?.email || t.guest}</Text>
+            <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}</Text>
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
             <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? (language==='es'?'Cerrar sesión':'Sign out') : t.signInRegister}</Text></TouchableOpacity>
           </View>
+          {user&&<View style={styles.profileBox}><Text style={styles.sectionTitle}>{say('Completa tu perfil','Complete your profile')}</Text><Text style={styles.bodyText}>{[user.email_confirmed_at,user.user_metadata?.display_name,user.user_metadata?.avatar_url||user.user_metadata?.avatar_preset].filter(Boolean).length}/3</Text></View>}
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            {[[say('Favoritos','Favorites'),()=>setTab('favorites')],[say('Mis productos','My listings'),()=>setProfilePage('active')],[say('Productos vendidos','Sold items'),()=>setProfilePage('sold')],[say('Mensajes','Messages'),()=>setTab('messages')]].map(([label,action])=><TouchableOpacity key={label} onPress={action} style={{width:'48%',padding:16,borderRadius:12,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line}}><Text style={styles.secondaryText}>{label}</Text></TouchableOpacity>)}
+          </View>
+          {[[say('Información personal','Personal information'),()=>{if(!user)return setAuthOpen(true);setProfileName(user.user_metadata?.display_name||'');setProfilePage('name');}],[say('Cambiar fotografía','Change photo'),()=>user?setAvatarOpen(true):setAuthOpen(true)],[say('Configuración e idioma','Settings and language'),()=>setProfilePage('settings')],[say('Seguridad y privacidad','Safety and privacy'),()=>setProfilePage('safety')],[say('Centro de ayuda','Help center'),()=>setProfilePage('help')]].map(([label,action])=><TouchableOpacity key={label} onPress={action} style={{paddingVertical:18,borderBottomWidth:1,borderColor:COLORS.line,flexDirection:'row',justifyContent:'space-between'}}><Text style={styles.secondaryText}>{label}</Text><Text style={{color:COLORS.green}}>›</Text></TouchableOpacity>)}
+          <Modal visible={!!profilePage} onRequestClose={()=>setProfilePage(null)} animationType="slide"><SafeAreaView style={styles.modalSafe}><ScrollView contentContainerStyle={styles.page}><TouchableOpacity onPress={()=>setProfilePage(null)}><Text style={styles.secondaryText}>{t.back}</Text></TouchableOpacity>
+          {profilePage==='name'&&<><Field label={say('Nombre visible','Display name')} value={profileName} onChangeText={setProfileName}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{const {data,error}=await supabase.auth.updateUser({data:{display_name:profileName.trim()}});if(error)return Alert.alert(t.error,error.message);setUser(data.user);setProfilePage(null);}}><Text style={styles.primaryText}>{say('Guardar','Save')}</Text></TouchableOpacity></>}
+          {profilePage==='settings'&&<TouchableOpacity style={styles.primaryButton} onPress={changeLanguage}><Text style={styles.primaryText}>{say('Cambiar a inglés','Switch to Spanish')}</Text></TouchableOpacity>}
+          {(profilePage==='active'||profilePage==='sold')&&<OwnListings user={user} status={profilePage} say={say} onSelect={item=>{setProfilePage(null);setSelected(item);}}/>}
+          {profilePage==='safety'&&<Text style={styles.bodyText}>{t.safetyText}</Text>}
+          {profilePage==='help'&&<Text style={styles.bodyText}>{say('Publica con el botón +. Edita tus productos desde Mis productos. Reúnete en un lugar público y no compartas contraseñas.','Post with the + button. Edit your items from My listings. Meet in public and never share passwords.')}</Text>}
+          </ScrollView></SafeAreaView></Modal>
           <Text style={styles.sectionTitle}>{t.safetyTitle}</Text>
           <Text style={styles.bodyText}>{t.safetyText}</Text>
           <Text style={styles.sectionTitle}>{t.about}</Text>
@@ -428,7 +430,7 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
       <View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
-  <TouchableOpacity style={styles.sellButton} onPress={() => user ? (setEditing(null),setListingZip(''),setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'}),setPhoto(null),setCreateOpen(true)) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
+  <TouchableOpacity style={styles.sellButton} onPress={() => user ? (setEditing(null),setListingZip(''),setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'}),setPhoto([]),setCreateOpen(true)) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => setTab('messages')}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>
@@ -436,7 +438,7 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
       <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
         {selected && <SafeAreaView style={styles.modalSafe}>
           <ScrollView>
-      <ProductPhoto uri={selected.image_urls?.[0] || selected.image} style={styles.detailImage} resizeMode="contain" label={say("Sin fotografía","No photo")} />
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/>)}</ScrollView>
             <View style={styles.detailContent}>
               <TouchableOpacity style={styles.closeButton} onPress={() => setSelected(null)}><Ionicons name="close" size={24} color={COLORS.navy}/></TouchableOpacity>
               <Text style={styles.detailPrice}>{money(selected.price)}</Text>
@@ -461,11 +463,13 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
               <TouchableOpacity onPress={() => setCreateOpen(false)} style={styles.back}><Ionicons name="arrow-back" size={22} color={COLORS.navy}/><Text style={{color:COLORS.navy}}>{t.back}</Text></TouchableOpacity>
               <Text style={styles.sectionTitle}>{editing?say('Editar producto','Edit product'):t.createListing}</Text>
               <Text style={styles.muted}>{t.freeListing}</Text>
-              <TouchableOpacity onPress={pickImage} style={{marginTop:16,borderWidth:1,borderColor:'#D4AF37',borderRadius:16,backgroundColor:'#242018',padding:16,alignItems:'center'}}>
-  {photo?.uri ? <Image key={photo.uri} source={{uri:photo.uri}} resizeMode="contain" style={{width:'100%',height:180,borderRadius:10}} onError={()=>Alert.alert(say('No se pudo mostrar la foto','Could not display photo'))}/> : <Text style={{fontSize:34,color:'#D4AF37'}}>📷</Text>}
-  <Text style={{color:'#D4AF37',fontWeight:'800',fontSize:16,marginTop:8}}>{photo?say('Cambiar fotografía','Change photo'):say('＋ Agregar fotografía','＋ Add photo')}</Text>
-  <Text style={{color:COLORS.muted,marginTop:4}}>{photo?say('Foto seleccionada','Photo selected'):say('Elige una imagen de tu galería','Choose an image from your gallery')}</Text>
-</TouchableOpacity>
+              <View style={{marginVertical:12}}>
+                <Text style={styles.fieldLabel}>{say('Fotografías','Photos')} ({photo.length}/7)</Text>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+                  {photo.map((p,i)=><View key={p.uri+'-'+i} style={{width:'30%',aspectRatio:1}}><Image source={{uri:p.uri}} style={{width:'100%',height:'100%',borderRadius:8}}/><TouchableOpacity accessibilityLabel={say('Eliminar foto','Remove photo')} onPress={()=>setPhoto(prev=>prev.filter((_,j)=>j!==i))} style={{position:'absolute',right:2,top:2,backgroundColor:'#121212',padding:6,borderRadius:12}}><Text style={{color:'#fff'}}>×</Text></TouchableOpacity></View>)}
+                </View>
+                {photo.length<7&&<TouchableOpacity style={styles.primaryButton} onPress={pickImage}><Text style={styles.primaryText}>{say('＋ Agregar fotografías','＋ Add photos')}</Text></TouchableOpacity>}
+              </View>
               <Field label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
               <Field label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
               <Field label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
@@ -548,6 +552,7 @@ function AvatarArt({user,preset,size=72}){
  {p?<SvgXml xml={AVATAR_ART[p.id]} width={size} height={size}/>:user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:size,height:size}}/>:<Ionicons name="person" size={size*.5} color="#333"/>}
  </View>;
 }
+function OwnListings({user,status,say,onSelect}){const [rows,setRows]=useState([]);const [error,setError]=useState('');useEffect(()=>{if(!user)return;let active=true;supabase.from('listings').select('*').eq('seller_id',user.id).eq('status',status).then(r=>{if(active){setRows(r.data||[]);setError(r.error?.message||'');}});return()=>{active=false;};},[user?.id,status]);return <View>{error?<Text style={styles.bodyText}>{error}</Text>:rows.map(item=><TouchableOpacity key={item.id} style={styles.profileBox} onPress={()=>onSelect(item)}><Text style={styles.secondaryText}>{item.title} · {money(item.price)}</Text></TouchableOpacity>)}{!rows.length&&!error&&<Text style={styles.bodyText}>{say('Sin publicaciones','No listings')}</Text>}</View>}
 function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
 function Tab({icon,label,active,onPress}) {
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;
