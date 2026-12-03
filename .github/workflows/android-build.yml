@@ -39,9 +39,13 @@ jobs:
         run: npx expo install --fix
       - name: Verify Expo dependencies
         run: npx expo install --check
+      - name: Verify native filesystem autolinking
+        run: |
+          npx expo-modules-autolinking resolve --platform android > /tmp/expo-modules.json
+          grep -q 'expo-file-system' /tmp/expo-modules.json
       - name: Verify JavaScript bundle
         run: npx expo export --platform android
       - name: Build Android APK
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --non-interactive --wait
+        run: npx --yes eas-cli build --platform android --profile preview --non-interactive --clear-cache --wait
