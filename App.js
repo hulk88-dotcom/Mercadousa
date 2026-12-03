@@ -593,12 +593,13 @@ image_urls: imageUrls, ...coords
               <TouchableOpacity onPress={() => setCreateOpen(false)} style={styles.back}><Ionicons name="arrow-back" size={22} color={COLORS.navy}/><Text style={{color:COLORS.navy}}>{t.back}</Text></TouchableOpacity>
               <Text style={styles.sectionTitle}>{editing?say('Editar producto','Edit product'):t.createListing}</Text>
               <Text style={styles.muted}>{t.freeListing}</Text>
-              <View style={{marginVertical:12}}>
-                <Text style={styles.fieldLabel}>{say('Fotografías','Photos')} ({photo.length}/7)</Text>
-                <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-                  {photo.map((p,i)=><View key={p.uri+'-'+i} style={{width:'30%',aspectRatio:1}}><Image source={{uri:p.uri}} style={{width:'100%',height:'100%',borderRadius:8}}/><TouchableOpacity accessibilityLabel={say('Eliminar foto','Remove photo')} onPress={()=>setPhoto(prev=>prev.filter((_,j)=>j!==i))} style={{position:'absolute',right:2,top:2,backgroundColor:'#121212',padding:6,borderRadius:12}}><Text style={{color:'#fff'}}>×</Text></TouchableOpacity></View>)}
-                </View>
-                {photo.length<7&&<TouchableOpacity style={styles.primaryButton} onPress={pickImage}><Text style={styles.primaryText}>{say('＋ Agregar fotografías','＋ Add photos')}</Text></TouchableOpacity>}
+              <View style={{marginVertical:16}}>
+                <Text style={[styles.fieldLabel,{fontSize:18,marginBottom:12}]}>{say('Fotos de tu producto','Product photos')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:12,paddingRight:12,paddingVertical:4}}>
+                  {photo.length<7&&<TouchableOpacity accessibilityRole="button" onPress={pickImage} style={{width:108,height:116,borderRadius:16,borderWidth:2,borderColor:COLORS.green,backgroundColor:'#292310',alignItems:'center',justifyContent:'center',padding:8}}><Text style={{color:COLORS.green,fontSize:32}}>＋</Text><Text style={{color:COLORS.green,fontWeight:'800',textAlign:'center'}}>{say('Agregar fotos','Add photos')}</Text></TouchableOpacity>}
+                  {Array.from({length:7},(_,i)=>{const p=photo[i];return <View key={i} style={{width:108,height:116,borderRadius:16,borderWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.white,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{p?<><Image source={{uri:p.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/><TouchableOpacity accessibilityLabel={say('Eliminar foto','Remove photo')} onPress={()=>setPhoto(prev=>prev.filter((_,j)=>j!==i))} style={{position:'absolute',right:5,top:5,backgroundColor:'#121212',padding:8,borderRadius:16}}><Text style={{color:'#fff'}}>×</Text></TouchableOpacity>{i===0&&<View style={{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'#121212dd',padding:5}}><Text style={{color:COLORS.green,textAlign:'center',fontSize:12}}>{say('Portada','Cover')}</Text></View>}</>:<><Ionicons name="image-outline" size={28} color={COLORS.muted}/><Text style={{color:COLORS.muted,fontSize:12,marginTop:6}}>{say('Foto','Photo')} {i+1}</Text></>}</View>})}
+                </ScrollView>
+                <Text style={[styles.muted,{marginTop:10}]}>{photo.length}/7 {say('fotografías','photos')} · {say('Desliza para ver todas','Swipe to see all')}</Text>
               </View>
               <Field label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
               <Field label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
