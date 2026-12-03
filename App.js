@@ -13,7 +13,7 @@ import { translations } from './src/i18n/translations';
 import CompactMap, { hasCoordinates } from './src/components/CompactMap';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
-const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Other'];
+const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Free Items', 'Other'];
 const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
@@ -282,11 +282,11 @@ const [newPassword, setNewPassword] = useState('');
         'Inicia sesión nuevamente para publicar.'
       );
     }
-    if (!form.title.trim() || !Number.isFinite(Number(form.price)) || Number(form.price) <= 0 || !form.city.trim() || !form.state.trim()) {
+    if (!form.title.trim() || !Number.isFinite(Number(form.price)) || (form.category!=='Free Items' && (!form.price.trim() || Number(form.price)<=0)) || !form.city.trim() || !form.state.trim()) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
     let imageUrls=[];
-    let coords={}; if(listingZip){try{coords=await locate(listingZip.trim());}catch(e){return Alert.alert('Error',e.message);}}
+    let coords={}; if(listingZip){try{const point=await locate(listingZip.trim());coords={latitude:Number(point.latitude.toFixed(2)),longitude:Number(point.longitude.toFixed(2))};}catch(e){return Alert.alert('Error',e.message);}}
     try {
       for (const [i,asset] of photo.entries()) {
         if(asset.remote){imageUrls.push(asset.uri);continue;}
@@ -299,7 +299,7 @@ const [newPassword, setNewPassword] = useState('');
       }
     } catch(e){return Alert.alert(say('Error de fotografía','Photo error'),e.message);}
     const item = {
-      id: 'local-' + Date.now(), title: form.title.trim(), price: Number(form.price),
+      id: 'local-' + Date.now(), title: form.title.trim(), price: form.category==='Free Items'?0:Number(form.price),
       description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
       category: form.category, seller: user?.email || 'MercadoUSA member',
         image_urls: imageUrls,
@@ -401,7 +401,7 @@ image_urls: imageUrls, ...coords
         </TouchableOpacity>
       </View>
       <View style={styles.cardInfo}>
-        <Text style={styles.price}>{money(item.price)}</Text>
+        <Text style={styles.price}>{(Number(item.price)===0?say('GRATIS','FREE'):money(item.price))}</Text>
         <Text style={styles.productTitle} numberOfLines={2}>{item.title}</Text>
         <Text style={styles.location}><Ionicons name="location-outline" size={12}/> {item.city}, {item.state}</Text>
       </View>
@@ -540,7 +540,7 @@ image_urls: imageUrls, ...coords
             <CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius}
               listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis'}[c]||c):c)}</Text></TouchableOpacity>)}
             </ScrollView>
           </>}
           <View style={styles.sectionRow}>
@@ -571,7 +571,7 @@ image_urls: imageUrls, ...coords
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/>)}</ScrollView>
             <View style={styles.detailContent}>
               <TouchableOpacity style={styles.closeButton} onPress={() => setSelected(null)}><Ionicons name="close" size={24} color={COLORS.navy}/></TouchableOpacity>
-              <Text style={styles.detailPrice}>{money(selected.price)}</Text>
+              <Text style={styles.detailPrice}>{(Number(selected.price)===0?say('GRATIS','FREE'):money(selected.price))}</Text>
               <Text style={styles.detailTitle}>{selected.title}</Text>
               <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
               <Text style={styles.sectionTitle}>{t.description}</Text>
@@ -608,7 +608,7 @@ image_urls: imageUrls, ...coords
               <Field goldOutline label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
               <Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
               <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
-              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
+              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
             <View style={{flexShrink:0,paddingHorizontal:20,paddingBottom:12,paddingTop:8,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
           </View>
