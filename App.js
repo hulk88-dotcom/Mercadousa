@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useFonts } from 'expo-font';
-import { Ionicons } from '@expo/vector-icons';
+function Ionicons({name,size=22,color='#D4AF37'}) {
+const glyphs={'home-outline':'⌂','heart-outline':'♡','heart':'♥','person-outline':'♙','person':'♙','add':'+','chatbubble-ellipses-outline':'☏','search':'⌕','close-circle':'×','close':'×','location-outline':'⌖','arrow-back':'‹','people-outline':'♧','image-outline':'▧'};
+return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:size+5,textAlign:'center',fontWeight:'600'}}>{glyphs[name]||'•'}</Text>;
+}
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 import { translations } from './src/i18n/translations';
 import { seedListings } from './src/data/seedListings';
@@ -15,7 +17,6 @@ function money(value) { return '$' + Number(value || 0).toLocaleString('en-US');
 
 export default function App() { return <SafeAreaProvider><Marketplace /></SafeAreaProvider>; }
 function Marketplace() {
-  const [iconsReady] = useFonts(Ionicons.font);
   const [language, setLanguage] = useState('es');
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
@@ -318,7 +319,6 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
     </TouchableOpacity>
   );
 
-  if (!iconsReady) return <SafeAreaView style={styles.safe}><Text style={styles.heroTitle}>MercadoUSA</Text></SafeAreaView>;
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light"/>
