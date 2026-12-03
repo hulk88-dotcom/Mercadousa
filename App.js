@@ -10,6 +10,7 @@ return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:
 }
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 import { translations } from './src/i18n/translations';
+import CompactMap, { hasCoordinates } from './src/components/CompactMap';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
 const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Other'];
@@ -21,7 +22,10 @@ export default function App() { return <SafeAreaProvider><Marketplace /></SafeAr
 function Marketplace() {
   const [language, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
-  function changeLanguage(){const next=language==='es'?'en':'es';setLanguage(next);AsyncStorage.setItem('mercadousa.language',next).catch(()=>{});}
+  function changeLanguage(next) {
+    setLanguage(next);
+    AsyncStorage.setItem('mercadousa.language', next).catch(()=>{});
+  }
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
@@ -37,6 +41,8 @@ function Marketplace() {
   const [zip,setZip]=useState('');
   const [origin,setOrigin]=useState(null);
   const [radius,setRadius]=useState(25);
+  const [locating,setLocating]=useState(false);
+  const [mapDragging,setMapDragging]=useState(false);
   const [listingZip,setListingZip]=useState('');
   const [busy,setBusy]=useState(false);
   const say=(es,en)=>language==='es'?es:en;
@@ -44,8 +50,25 @@ function Marketplace() {
     if(!/^\d{5}$/.test(code)) throw new Error(say('Código postal inválido','Invalid ZIP code'));
     const response=await fetch('https://api.zippopotam.us/us/'+code);
     if(!response.ok) throw new Error(say('Código postal no encontrado','ZIP code not found'));
-    const data=await response.json(); const p=data.places[0];
-    return {latitude:Number(p.latitude),longitude:Number(p.longitude)};
+    const data=await response.json();
+    const place=data.places?.[0];
+    if (!place || !hasCoordinates(place)) {
+      throw new Error(say('Código postal no encontrado','ZIP code not found'));
+    }
+    return {latitude:Number(place.latitude),longitude:Number(place.longitude)};
+  }
+  async function applyLocation() {
+    if (locating) return;
+    const code = zip.trim();
+    setLocating(true);
+    try {
+      const coordinates = await locate(code);
+      setOrigin({ ...coordinates, zip: code });
+    } catch (error) {
+      Alert.alert(t.error, error.message);
+    } finally {
+      setLocating(false);
+    }
   }
   function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
   async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select('*').order('created_at',{ascending:false});if(error)Alert.alert('Error',error.message);else setThreads(data||[]);}
@@ -56,7 +79,7 @@ function Marketplace() {
   useEffect(()=>{setMessages([]);if(!thread)return;refreshMessages();const timer=setInterval(refreshMessages,4000);return()=>clearInterval(timer);},[thread]);
   useEffect(()=>{setThread(null);setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
-  function editListing(item){setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+  function editListing(item){setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
@@ -207,7 +230,7 @@ const [newPassword, setNewPassword] = useState('');
     const matchesQuery = (item.title + ' ' + item.city + ' ' + item.state + ' ' + item.category).toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'All' || item.category === category;
     const matchesTab = tab !== 'favorites' || favorites.includes(item.id);
-    return matchesQuery && matchesCategory && matchesTab && (!origin || (item.latitude != null && item.longitude != null && miles(origin,item)<=radius));
+    return matchesQuery && matchesCategory && matchesTab && (!origin || (hasCoordinates(item) && miles(origin,item)<=radius));
   }), [listings, query, category, tab, favorites, origin, radius]);
 
   const toggleFavorite = async id => { if(!user)return setAuthOpen(true);const exists=favorites.includes(id);const r=exists?await supabase.from('favorites').delete().eq('user_id',user.id).eq('listing_id',id):await supabase.from('favorites').insert({user_id:user.id,listing_id:id});if(r.error)return Alert.alert('Error',r.error.message);setFavorites(prev=>exists?prev.filter(x=>x!==id):[...prev,id]);};
@@ -263,7 +286,7 @@ const [newPassword, setNewPassword] = useState('');
       return Alert.alert(t.missingFields, t.requiredFields);
     }
     let imageUrls=[];
-    let coords={}; if(listingZip){try{coords=await locate(listingZip);}catch(e){return Alert.alert('Error',e.message);}}
+    let coords={}; if(listingZip){try{coords=await locate(listingZip.trim());}catch(e){return Alert.alert('Error',e.message);}}
     try {
       for (const [i,asset] of photo.entries()) {
         if(asset.remote){imageUrls.push(asset.uri);continue;}
@@ -309,6 +332,49 @@ image_urls: imageUrls, ...coords
     ]);
   }
 
+  function openCreateListing() {
+    if (!user) {
+      setAuthOpen(true);
+      return;
+    }
+    setEditing(null);
+    setListingZip('');
+    setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'});
+    setPhoto([]);
+    setCreateOpen(true);
+  }
+
+  const locationControls = (
+    <View style={styles.locationPanel}>
+      <Text style={styles.fieldLabel}>{say('Buscar cerca de un código postal','Search near ZIP code')}</Text>
+      <View style={styles.locationRow}>
+        <TextInput style={[styles.fieldInput, styles.zipInput]} value={zip}
+          onChangeText={value=>setZip(value.replace(/\D/g,''))} editable={!locating}
+          keyboardType="number-pad" maxLength={5} placeholder="ZIP" placeholderTextColor={COLORS.muted}
+          accessibilityLabel={say('Código postal','ZIP code')} onSubmitEditing={applyLocation}/>
+        <TouchableOpacity style={[styles.primaryButton, styles.locationButton]} accessibilityRole="button"
+          accessibilityState={{busy:locating,disabled:locating}} disabled={locating} onPress={applyLocation}>
+          <Text style={styles.primaryText}>{locating ? say('Buscando…','Searching…') : say('Aplicar','Apply')}</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={styles.fieldLabel}>{say('Distancia de búsqueda','Search distance')}</Text>
+      <View style={styles.distanceOptions}>
+        {[1,5,10,25,50,100].map(n=>(
+          <TouchableOpacity key={n} style={[styles.categoryPill,styles.distancePill,radius===n&&styles.categoryActive]}
+            accessibilityRole="button" accessibilityState={{selected:radius===n}} onPress={()=>setRadius(n)}>
+            <Text style={[styles.categoryText,radius===n&&styles.categoryTextActive]}>{n} mi</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {origin && <View style={styles.locationRow}>
+        <Text style={styles.muted}>ZIP {origin.zip} · {radius} mi</Text>
+        <TouchableOpacity style={styles.clearLocation} accessibilityRole="button" disabled={locating} onPress={()=>setOrigin(null)}>
+          <Text style={styles.secondaryText}>{say('Quitar filtro','Clear filter')}</Text>
+        </TouchableOpacity>
+      </View>}
+    </View>
+  );
+
   const Header = () => (
     <View style={styles.header}>
       <View style={{flex:1, minWidth:0}}>
@@ -316,10 +382,10 @@ image_urls: imageUrls, ...coords
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={{flexDirection:'row', alignItems:'center', gap:10}}>
-        <TouchableOpacity style={styles.langPill} onPress={changeLanguage}>
+        <TouchableOpacity style={styles.langPill} onPress={()=>changeLanguage(language==='es'?'en':'es')}>
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.avatar} onPress={() => setAuthOpen(true)}>
+        <TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel={t.profile} onPress={() => setTab('profile')}>
           <AvatarArt user={user} size={36}/>
         </TouchableOpacity>
       </View>
@@ -384,14 +450,14 @@ image_urls: imageUrls, ...coords
           {[
             [say('Mis ventas','My sales'),[
               ['▧',say('Mis anuncios','My listings'),say('Administra tus publicaciones','Manage your listings'),()=>user?setProfilePage('active'):setAuthOpen(true)],
-              ['+',say('Herramientas de venta','Selling tools'),say('Publica un producto','Post an item'),()=>user?(setEditing(null),setListingZip(''),setPhoto([]),setCreateOpen(true)):setAuthOpen(true)],
+              ['+',say('Herramientas de venta','Selling tools'),say('Publica un producto','Post an item'),openCreateListing],
               ['✓',say('Historial de ventas','Sales history'),say('Productos vendidos','Sold items'),()=>user?setProfilePage('sold'):setAuthOpen(true)],
-              ['☏',say('Conversaciones','Conversations'),say('Contacta con compradores','Contact buyers'),()=>setTab('messages')]
+              ['☏',say('Conversaciones','Conversations'),say('Contacta con compradores','Contact buyers'),()=>user?setTab('messages'):setAuthOpen(true)]
             ]],
             [say('Preferencias','Preferences'),[
               ['♡',say('Mis favoritos','My favorites'),say('Artículos guardados','Saved items'),()=>setTab('favorites')],
               ['◎',say('Idioma','Language'),say('Español / Inglés','Spanish / English'),()=>setProfilePage('settings')],
-              ['⌖',say('Mi ubicación','My location'),say('ZIP y radio de búsqueda','ZIP and search radius'),()=>setTab('home')]
+              ['⌖',say('Mi ubicación','My location'),say('ZIP y radio de búsqueda','ZIP and search radius'),()=>setProfilePage('location')]
             ]],
             [say('Mi cuenta','My account'),[
               ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu nombre','Update your name'),()=>{if(!user)return setAuthOpen(true);setProfileName(user.user_metadata?.display_name||'');setProfilePage('name');}],
@@ -399,22 +465,57 @@ image_urls: imageUrls, ...coords
               ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos para comprar y vender','Safe buying and selling'),()=>setProfilePage('safety')],
               ['?',say('Centro de ayuda','Help center'),say('Cómo usar MercadoUSA','How to use MercadoUSA'),()=>setProfilePage('help')]
             ]]
-          ].map(([heading,rows])=><View key={heading} style={{borderWidth:1,borderColor:COLORS.green,borderRadius:16,overflow:'hidden',marginBottom:14,backgroundColor:'#101010'}}><View style={{backgroundColor:'#352b12',padding:12}}><Text style={{color:COLORS.green,fontSize:18,fontWeight:'900'}}>{heading}</Text></View>{rows.map(([icon,label,description,action])=><TouchableOpacity key={label} onPress={action} accessibilityRole="button" style={{flexDirection:'row',alignItems:'center',padding:13,borderTopWidth:1,borderColor:COLORS.line,gap:12}}><Text style={{color:COLORS.green,fontSize:25,width:30,textAlign:'center'}}>{icon}</Text><View style={{flex:1}}><Text style={{color:COLORS.navy,fontSize:16,fontWeight:'800'}}>{label}</Text><Text style={{color:COLORS.muted,fontSize:12,marginTop:3}}>{description}</Text></View><Text style={{color:COLORS.green,fontSize:23}}>›</Text></TouchableOpacity>)}</View>)}
-          <Modal visible={!!profilePage} onRequestClose={()=>setProfilePage(null)} animationType="slide"><SafeAreaView style={styles.modalSafe}><ScrollView contentContainerStyle={styles.page}><TouchableOpacity onPress={()=>setProfilePage(null)}><Text style={styles.secondaryText}>{t.back}</Text></TouchableOpacity>
+          ].map(([heading,rows])=>(
+            <View key={heading} style={styles.profileMenu}>
+              <Text accessibilityRole="header" style={styles.profileMenuHeading}>{heading}</Text>
+              {rows.map(([icon,label,description,action])=>(
+                <TouchableOpacity key={label} onPress={action} accessibilityRole="button" style={styles.profileMenuRow}>
+                  <Text accessible={false} style={styles.profileMenuIcon}>{icon}</Text>
+                  <View style={{flex:1}}>
+                    <Text style={styles.profileMenuLabel}>{label}</Text>
+                    <Text style={styles.muted}>{description}</Text>
+                  </View>
+                  <Text accessible={false} style={styles.profileMenuIcon}>›</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ))}
+          <Modal visible={!!profilePage} onRequestClose={()=>setProfilePage(null)} animationType="slide">
+            <SafeAreaView style={styles.modalSafe}>
+              <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+                <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={()=>setProfilePage(null)}>
+                  <Text style={styles.secondaryText}>{t.back}</Text>
+                </TouchableOpacity>
           {profilePage==='name'&&<><Field label={say('Nombre visible','Display name')} value={profileName} onChangeText={setProfileName}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{const {data,error}=await supabase.auth.updateUser({data:{display_name:profileName.trim()}});if(error)return Alert.alert(t.error,error.message);setUser(data.user);setProfilePage(null);}}><Text style={styles.primaryText}>{say('Guardar','Save')}</Text></TouchableOpacity></>}
-          {profilePage==='settings'&&<TouchableOpacity style={styles.primaryButton} onPress={changeLanguage}><Text style={styles.primaryText}>{say('Cambiar a inglés','Switch to Spanish')}</Text></TouchableOpacity>}
+          {profilePage==='settings'&&<>
+            <Text style={styles.sectionTitle}>{say('Idioma','Language')}</Text>
+            {[['es','Español'],['en','English']].map(([code,label])=>(
+              <TouchableOpacity key={code} style={styles.profileMenuRow} accessibilityRole="radio"
+                accessibilityState={{checked:language===code}} onPress={()=>changeLanguage(code)}>
+                <Text style={styles.profileMenuIcon}>{language===code?'◉':'○'}</Text>
+                <Text style={styles.profileMenuLabel}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </>}
           {(profilePage==='active'||profilePage==='sold')&&<OwnListings user={user} status={profilePage} say={say} onSelect={item=>{setProfilePage(null);setSelected(item);}}/>}
+          {profilePage==='location'&&<>
+            <Text style={styles.sectionTitle}>{say('Mi ubicación','My location')}</Text>
+            {locationControls}
+            <TouchableOpacity style={styles.primaryButton} accessibilityRole="button" onPress={()=>{setProfilePage(null);setTab('home');}}>
+              <Text style={styles.primaryText}>{say('Ver mapa','View map')}</Text>
+            </TouchableOpacity>
+          </>}
           {profilePage==='safety'&&<Text style={styles.bodyText}>{t.safetyText}</Text>}
-          {profilePage==='help'&&<Text style={styles.bodyText}>{say('Publica con el botón +. Edita tus productos desde Mis productos. Reúnete en un lugar público y no compartas contraseñas.','Post with the + button. Edit your items from My listings. Meet in public and never share passwords.')}</Text>}
-          </ScrollView></SafeAreaView></Modal>
-          <Text style={styles.sectionTitle}>{t.safetyTitle}</Text>
-          <Text style={styles.bodyText}>{t.safetyText}</Text>
+          {profilePage==='help'&&<Text style={styles.bodyText}>{say('Publica con el botón +. Edita tus productos desde Mis anuncios. Reúnete en un lugar público y no compartas contraseñas.','Post with the + button. Edit your items from My listings. Meet in public and never share passwords.')}</Text>}
+              </ScrollView>
+            </SafeAreaView>
+          </Modal>
           <Text style={styles.sectionTitle}>{t.about}</Text>
           <Text style={styles.bodyText}>{t.aboutText}</Text>
           <Text style={styles.smallNote}>{t.demoFootnote}</Text>
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" scrollEnabled={!mapDragging}>
           {tab === 'home' && <>
             <Text style={styles.heroTitle}>{t.hero}</Text>
             <Text style={styles.heroSub}>{t.heroSub}</Text>
@@ -423,7 +524,9 @@ image_urls: imageUrls, ...coords
               <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor="#9CA3AF" style={styles.searchInput}/>
               {query.length > 0 && <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={18} color={COLORS.muted}/></TouchableOpacity>}
             </View>
-            <View style={{marginTop:16,marginBottom:12,padding:12,borderWidth:1,borderColor:COLORS.line,borderRadius:14,backgroundColor:COLORS.white}}><Text style={styles.fieldLabel}>{say('Buscar cerca de un código postal','Search near ZIP code')}</Text><TextInput style={[styles.fieldInput,{marginBottom:14}]} value={zip} onChangeText={setZip} keyboardType="number-pad" maxLength={5} placeholder="ZIP" placeholderTextColor={COLORS.muted}/><Text style={[styles.fieldLabel,{marginBottom:10}]}>{say("Distancia de búsqueda","Search distance")}</Text><View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{[1,5,10,25,50,100].map(n=><TouchableOpacity key={n} style={[styles.categoryPill,{marginRight:0,marginBottom:0,minWidth:58,paddingVertical:9,alignItems:"center"},radius===n&&styles.categoryActive]} onPress={()=>setRadius(n)}><Text style={[styles.categoryText,radius===n&&styles.categoryTextActive]}>{n} mi</Text></TouchableOpacity>)}</View><TouchableOpacity style={[styles.primaryButton,{alignSelf:"flex-end",paddingVertical:9,paddingHorizontal:18,minHeight:40,marginTop:14,borderRadius:10}]} onPress={async()=>{try{setOrigin(await locate(zip));}catch(e){Alert.alert('Error',e.message);}}}><Text style={styles.primaryText}>{say('Aplicar distancia','Apply distance')}</Text></TouchableOpacity>{origin&&<TouchableOpacity onPress={()=>setOrigin(null)}><Text style={styles.secondaryText}>{say('Quitar filtro','Clear filter')}</Text></TouchableOpacity>}</View>
+            {locationControls}
+            <CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius}
+              listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
               {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}
             </ScrollView>
@@ -445,7 +548,7 @@ image_urls: imageUrls, ...coords
       <View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
-  <TouchableOpacity style={styles.sellButton} onPress={() => user ? (setEditing(null),setListingZip(''),setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'}),setPhoto([]),setCreateOpen(true)) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
+  <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => setTab('messages')}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>
@@ -584,5 +687,17 @@ const styles = StyleSheet.create({
   sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:15,marginBottom:12},sectionTitle:{fontSize:19,fontWeight:'900',color:COLORS.navy},count:{fontSize:12,color:COLORS.muted},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'},gridItem:{width:'48.5%',marginBottom:12},card:{backgroundColor:COLORS.white,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:COLORS.line},productImage:{width:'100%',aspectRatio:1.15,backgroundColor:'#242424',borderTopLeftRadius:14,borderTopRightRadius:14},heart:{position:'absolute',right:8,top:8,width:31,height:31,borderRadius:16,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},cardInfo:{padding:10},price:{fontSize:17,fontWeight:'900',color:COLORS.navy},productTitle:{fontSize:12,fontWeight:'700',color:COLORS.navy,marginTop:4,minHeight:32},location:{fontSize:10,color:COLORS.muted,marginTop:7},empty:{textAlign:'center',color:COLORS.muted,padding:30},
   adPlaceholder:{marginTop:15,padding:13,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:'#CBD5E1',backgroundColor:'#202020'},adLabel:{fontSize:9,color:COLORS.muted,fontWeight:'800',letterSpacing:1},adText:{fontSize:12,color:COLORS.muted,marginTop:5},
   tabBar:{height:66,backgroundColor:COLORS.white,borderTopWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',paddingBottom:5},tab:{alignItems:'center',justifyContent:'center',minWidth:55,gap:3},tabLabel:{fontSize:9,color:COLORS.muted,fontWeight:'700'},sellButton:{width:48,height:48,borderRadius:16,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',marginTop:0,alignSelf:'center',elevation:2},
+  profileMenu:{borderWidth:1,borderColor:COLORS.green,borderRadius:16,overflow:'hidden',marginBottom:14,backgroundColor:'#101010'},
+  profileMenuHeading:{backgroundColor:'#352b12',color:COLORS.green,fontSize:18,fontWeight:'900',padding:12},
+  profileMenuRow:{flexDirection:'row',alignItems:'center',minHeight:48,padding:13,borderTopWidth:1,borderColor:COLORS.line,gap:12},
+  profileMenuIcon:{color:COLORS.green,fontSize:23,width:30,textAlign:'center'},
+  profileMenuLabel:{color:COLORS.navy,fontSize:16,fontWeight:'800'},
+  locationPanel:{marginVertical:12,padding:12,borderWidth:1,borderColor:COLORS.line,borderRadius:14,backgroundColor:COLORS.white},
+  locationRow:{flexDirection:'row',alignItems:'center',gap:8},
+  zipInput:{flex:1,minWidth:74,marginBottom:8},
+  locationButton:{marginTop:0,marginBottom:8,minHeight:44,paddingVertical:10,paddingHorizontal:14},
+  distanceOptions:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  distancePill:{marginRight:0,marginBottom:0,minWidth:44,minHeight:44,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},
+  clearLocation:{padding:8,minHeight:44,justifyContent:'center'},
   modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#181818'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:'#121212',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
 });

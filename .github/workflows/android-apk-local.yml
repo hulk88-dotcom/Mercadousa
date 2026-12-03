@@ -6,6 +6,7 @@ on:
     paths: ['.github/workflows/android-apk-local.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -40,14 +41,33 @@ jobs:
           npx expo config --type public > /dev/null
       - name: Validate JavaScript bundle
         run: npx expo export --platform android --output-dir "$RUNNER_TEMP/mercadousa-export"
+      - name: Download previous signed APK
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47194095556
+          name: MercadoUSA-1.1.5-Android
+          path: ${{ runner.temp }}/mercadousa-signature-baseline
       - name: Build signed APK locally
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.5.apk"
-      - name: Verify APK signature
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
+      - name: Verify original APK signature
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/MercadoUSA-1.1.5.apk"
+          certificate() {
+            local report
+            report=$("$APKSIGNER" verify --print-certs "$1") || return 1
+            awk -F': ' '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $2}' <<< "$report" | sort
+          }
+          original=$(certificate "$RUNNER_TEMP/mercadousa-signature-baseline/MercadoUSA-1.1.5.apk")
+          current=$(certificate "$RUNNER_TEMP/MercadoUSA-1.1.6.apk")
+          test -n "$original"
+          if [ "$original" != "$current" ]; then
+            echo "::error::The new APK does not match the previous MercadoUSA signing certificate"
+            exit 1
+          fi
+          echo "Verified original signing certificate SHA-256: $current"
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.1.5-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.1.5.apk
+          name: MercadoUSA-1.1.6-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.1.6.apk
           if-no-files-found: error
