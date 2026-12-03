@@ -63,6 +63,13 @@ function Marketplace() {
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState(null);
   const t = translations[language];
+  const [avatarOpen,setAvatarOpen]=useState(false);
+  async function choosePreset(id) {
+    if(!user) return setAuthOpen(true);
+    const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:id,avatar_url:null}});
+    if(error) return Alert.alert(say('Error','Error'),error.message);
+    setUser(data.user);setAvatarOpen(false);
+  }
   async function changeAvatar() {
     if (!user) return setAuthOpen(true);
     try {
@@ -75,9 +82,9 @@ const [newPassword, setNewPassword] = useState('');
       const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
       if(error)throw error;
       const {data}=supabase.storage.from('Listing-photos').getPublicUrl(path);
-      const {data:updated,error:authError}=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl}});
+      const {data:updated,error:authError}=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl,avatar_preset:null}});
       if(authError)throw authError;
-      setUser(updated.user);
+      setUser(updated.user);setAvatarOpen(false);
     } catch(e){Alert.alert(say('Error de fotografía','Photo error'),e.message);}
   }
   async function pickImage() {
@@ -319,7 +326,7 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.avatar} onPress={() => setAuthOpen(true)}>
-          <Ionicons name="person-outline" size={19} color={COLORS.navy}/>
+          <AvatarArt user={user} size={36}/>
         </TouchableOpacity>
       </View>
     </View>
@@ -359,7 +366,22 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
           <View style={styles.profileBox}>
-            <TouchableOpacity onPress={changeAvatar} style={{width:100,height:100,marginBottom:8}}><View style={[styles.bigAvatar,{width:96,height:96,borderRadius:48,borderWidth:2,borderColor:COLORS.green,overflow:"hidden"}]}>{user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:"100%",height:"100%"}}/>:<Ionicons name="person" size={40} color={COLORS.navy}/>}</View><View style={{position:"absolute",bottom:0,right:0,backgroundColor:COLORS.green,borderRadius:18,padding:6}}><Text>📷</Text></View></TouchableOpacity>{user&&<TouchableOpacity onPress={changeAvatar}><Text style={{color:COLORS.green,fontWeight:"700"}}>{say("Cambiar foto de perfil","Change profile photo")}</Text></TouchableOpacity>}
+            <TouchableOpacity onPress={()=>user?setAvatarOpen(true):setAuthOpen(true)} style={{alignItems:'center',marginBottom:12}}>
+              <AvatarArt user={user} size={96}/>
+              <Text style={{color:COLORS.green,fontWeight:'700',marginTop:8}}>{say('Cambiar foto de perfil','Change profile photo')}</Text>
+            </TouchableOpacity>
+            <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
+              <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:20}}>
+                <ScrollView style={{maxHeight:'85%',backgroundColor:'#202020',borderRadius:20}} contentContainerStyle={{padding:18}}>
+                  <Text style={{color:'#fff',fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
+                  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
+                    {AVATAR_PRESETS.map(p=><TouchableOpacity key={p.id} onPress={()=>choosePreset(p.id)} style={{width:'48%',alignItems:'center',padding:10,marginBottom:8}}><AvatarArt preset={p.id} size={72}/><Text style={{color:'#fff',textAlign:'center',marginTop:6}}>{say(p.es,p.en)}</Text></TouchableOpacity>)}
+                  </View>
+                  <TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:16,alignItems:'center'}}><Text style={{color:'#fff'}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
+                </ScrollView>
+              </View>
+            </Modal>
             <Text style={styles.profileName}>{user?.email || t.guest}</Text>
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
             <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? (language==='es'?'Cerrar sesión':'Sign out') : t.signInRegister}</Text></TouchableOpacity>
@@ -501,6 +523,20 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
   );
 }
 
+const AVATAR_PRESETS=[
+{id:'jesus',es:'Jesucristo',en:'Jesus Christ',symbol:'✝'},
+{id:'guadalupe',es:'Virgen de Guadalupe',en:'Our Lady of Guadalupe',symbol:'✧'},
+{id:'michael',es:'San Miguel',en:'Saint Michael',symbol:'⚔'},
+{id:'cross',es:'Santa Cruz',en:'Holy Cross',symbol:'✝'},
+{id:'prayer',es:'Manos en oración',en:'Praying hands',symbol:'♧'}
+];
+function AvatarArt({user,preset,size=72}){
+ const id=preset||user?.user_metadata?.avatar_preset;
+ const p=AVATAR_PRESETS.find(x=>x.id===id);
+ return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#eee',borderWidth:1,borderColor:'#888',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
+ {p?<Text style={{color:'#111',fontSize:size*.55,fontWeight:'bold'}}>{p.symbol}</Text>:user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:size,height:size}}/>:<Ionicons name="person" size={size*.5} color="#333"/>}
+ </View>;
+}
 function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
 function Tab({icon,label,active,onPress}) {
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;
