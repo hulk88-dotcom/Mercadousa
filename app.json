@@ -4,11 +4,11 @@
     "slug": "mercadousa",
     "scheme": "mercadousa",
     "owner": "mercadousa-app",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "splash": {
-      "backgroundColor": "#F7F8FA"
+      "backgroundColor": "#121212"
     },
     "ios": {
       "supportsTablet": true,
