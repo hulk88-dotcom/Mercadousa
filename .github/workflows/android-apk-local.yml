@@ -5,14 +5,13 @@ on:
     branches: [mercadousa-1.1.0]
     paths: ['.github/workflows/android-apk-local.yml']
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       CI: '1'
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +31,8 @@ jobs:
           "$SDKMANAGER" --version
           ls "$ANDROID_HOME/build-tools"
       - name: Verify Expo access
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::EXPO_TOKEN repository secret is required to retrieve existing Android signing credentials"; exit 1; fi
           npx --yes eas-cli whoami
@@ -49,25 +50,57 @@ jobs:
           name: MercadoUSA-1.1.5-Android
           path: ${{ runner.temp }}/mercadousa-signature-baseline
       - name: Build signed APK locally
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
-      - name: Verify original APK signature
+      - name: Verify signing certificate and Android version
         run: |
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          sdkmanager "build-tools;35.0.0"
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          original_apk="$RUNNER_TEMP/mercadousa-signature-baseline/MercadoUSA-1.1.5.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
           certificate() {
-            local report
-            report=$("$APKSIGNER" verify --print-certs "$1") || return 1
-            awk -F': ' '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $2}' <<< "$report" | sort
+            local report digest
+            report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
+            printf '%s\n' "$report" >&2
+            digest=$(awk '/certificate SHA-256 digest:/ && !/Source Stamp/ {print $NF}' <<< "$report" | sort)
+            if [[ -z "$digest" ]]; then
+              echo "::error::No signing certificate SHA-256 found for $1" >&2
+              return 1
+            fi
+            printf '%s\n' "$digest"
           }
-          original=$(certificate "$RUNNER_TEMP/mercadousa-signature-baseline/MercadoUSA-1.1.5.apk")
-          current=$(certificate "$RUNNER_TEMP/MercadoUSA-1.1.6.apk")
-          test -n "$original"
-          if [ "$original" != "$current" ]; then
+          original=$(certificate "$original_apk")
+          current=$(certificate "$release_apk")
+          if [[ "$original" != "$current" ]]; then
             echo "::error::The new APK does not match the previous MercadoUSA signing certificate"
             exit 1
           fi
           echo "Verified original signing certificate SHA-256: $current"
+
+          previous_badging=$("$build_tools/aapt" dump badging "$original_apk")
+          release_badging=$("$build_tools/aapt" dump badging "$release_apk")
+          previous_package=$(sed -n '/^package: /p' <<< "$previous_badging")
+          release_package=$(sed -n '/^package: /p' <<< "$release_badging")
+          echo "$previous_package"
+          echo "$release_package"
+          [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
+          [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
+          [[ "$release_package" == *"versionName='1.1.6'"* ]]
+          previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
+          release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
+          [[ -n "$previous_code" && -n "$release_code" ]]
+          [[ "$release_code" -gt "$previous_code" ]]
       - uses: actions/upload-artifact@v4
         with:
           name: MercadoUSA-1.1.6-Android
           path: ${{ runner.temp }}/MercadoUSA-1.1.6.apk
           if-no-files-found: error
+      - name: Publish verified APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.1.6 "$RUNNER_TEMP/MercadoUSA-1.1.6.apk" \
+            --target "$GITHUB_SHA" \
+            --title "MercadoUSA 1.1.6" \
+            --notes "APK de Android firmada con el mismo certificado que la versión 1.1.5. Puedes instalarla sobre la versión anterior sin desinstalarla."
