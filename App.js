@@ -22,6 +22,7 @@ function Marketplace() {
   const [language, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
   function changeLanguage(){const next=language==='es'?'en':'es';setLanguage(next);AsyncStorage.setItem('mercadousa.language',next).catch(()=>{});}
+  const [user, setUser] = useState(null);
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -55,14 +56,13 @@ function Marketplace() {
   useEffect(()=>{setMessages([]);if(!thread)return;refreshMessages();const timer=setInterval(refreshMessages,4000);return()=>clearInterval(timer);},[thread]);
   useEffect(()=>{setThread(null);setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
-  function editListing(item){setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+  function editListing(item){setPhoto(null);setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
   const [authOpen, setAuthOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [user, setUser] = useState(null);
   const [resetOpen, setResetOpen] = useState(false);
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState(null);
@@ -101,7 +101,7 @@ const [newPassword, setNewPassword] = useState('');
       });
       if (result.canceled) return;
       const asset = result.assets?.[0];
-      if (!asset?.uri) throw new Error(say('No se recibió la imagen','No image received'));
+      if (!asset?.uri || !asset.base64) throw new Error(say('No se recibió la imagen','No image received'));
       setPhoto(asset);
     } catch (e) {
       Alert.alert(say('No se pudo abrir la foto','Could not open photo'), e.message);

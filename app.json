@@ -4,7 +4,7 @@
     "slug": "mercadousa",
     "scheme": "mercadousa",
     "owner": "mercadousa-app",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -15,7 +15,8 @@
       "bundleIdentifier": "com.tumarca.mercadousa"
     },
     "android": {
-      "package": "com.tumarca.mercadousa"
+      "package": "com.tumarca.mercadousa",
+      "versionCode": 2
     },
     "plugins": [
       [
