@@ -63,6 +63,23 @@ function Marketplace() {
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState(null);
   const t = translations[language];
+  async function changeAvatar() {
+    if (!user) return setAuthOpen(true);
+    try {
+      const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:ImagePicker.MediaTypeOptions.Images,allowsEditing:false,quality:0.5,base64:true});
+      if(result.canceled)return;
+      const asset=result.assets?.[0];
+      if(!asset?.base64)throw new Error('No image data');
+      const path=user.id+'/avatar-'+Date.now()+'.jpg';
+      const bytes=Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0));
+      const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
+      if(error)throw error;
+      const {data}=supabase.storage.from('Listing-photos').getPublicUrl(path);
+      const {data:updated,error:authError}=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl}});
+      if(authError)throw authError;
+      setUser(updated.user);
+    } catch(e){Alert.alert(say('Error de fotografía','Photo error'),e.message);}
+  }
   async function pickImage() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -342,7 +359,7 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
           <View style={styles.profileBox}>
-            <View style={styles.bigAvatar}><Ionicons name="person" size={30} color={COLORS.navy}/></View>
+            <TouchableOpacity onPress={changeAvatar} style={{width:100,height:100,marginBottom:8}}><View style={[styles.bigAvatar,{width:96,height:96,borderRadius:48,borderWidth:2,borderColor:COLORS.green,overflow:"hidden"}]}>{user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:"100%",height:"100%"}}/>:<Ionicons name="person" size={40} color={COLORS.navy}/>}</View><View style={{position:"absolute",bottom:0,right:0,backgroundColor:COLORS.green,borderRadius:18,padding:6}}><Text>📷</Text></View></TouchableOpacity>{user&&<TouchableOpacity onPress={changeAvatar}><Text style={{color:COLORS.green,fontWeight:"700"}}>{say("Cambiar foto de perfil","Change profile photo")}</Text></TouchableOpacity>}
             <Text style={styles.profileName}>{user?.email || t.guest}</Text>
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
             <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? (language==='es'?'Cerrar sesión':'Sign out') : t.signInRegister}</Text></TouchableOpacity>
