@@ -220,7 +220,7 @@ if (photo) {
       id: 'local-' + Date.now(), title: form.title.trim(), price: Number(form.price),
       description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
       category: form.category, seller: user?.email || 'MercadoUSA member',
-        image: imageUrl,
+        image_urls: imageUrl ? [imageUrl] : [],
       created_at: new Date().toISOString()
     };
     if (isSupabaseConfigured && user) {
@@ -230,7 +230,7 @@ if (photo) {
 state: item.state,
 category: item.category,
 seller_id: data.user.id,
-image: imageUrl
+image_urls: imageUrl ? [imageUrl] : []
       });
       if (error) return Alert.alert(t.error, error.message);
     }
