@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 import { translations } from './src/i18n/translations';
 import { seedListings } from './src/data/seedListings';
-
+import * as ImagePicker from 'expo-image-picker';
 const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Other'];
 const COLORS = { navy: '#172B4D', green: '#16A36A', bg: '#F7F8FA', muted: '#6B7280', line: '#E5E7EB', white: '#FFFFFF' };
 
@@ -27,7 +27,20 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [resetOpen, setResetOpen] = useState(false);
 const [newPassword, setNewPassword] = useState('');
+  const [photo, setPhoto] = useState(null);
   const t = translations[language];
+  async function pickImage() {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    quality: 0.7,
+    base64: true,
+  });
+
+  if (!result.canceled) {
+    setPhoto(result.assets[0]);
+  }
+  }
   async function resetPassword() {
   if (!email.trim()) {
     return Alert.alert('Aviso', 'Escribe tu correo electrónico.');
@@ -178,22 +191,52 @@ const [newPassword, setNewPassword] = useState('');
     if (!form.title.trim() || !form.price || !form.city.trim() || !form.state.trim()) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
-    const item = {
+   let imageUrl = null;
+
+if (photo) {
+  const filePath = data.user.id + '/' + Date.now() + '.jpg';
+
+  const bytes = Uint8Array.from(
+    atob(photo.base64),
+    c => c.charCodeAt(0)
+  );
+
+  const { error: uploadError } = await supabase.storage
+    .from('listing photos')
+    .upload(filePath, bytes.buffer, {
+      contentType: 'image/jpeg'
+    });
+
+  if (uploadError) {
+    return Alert.alert('Error', uploadError.message);
+  }
+
+  const { data: publicData } = supabase.storage
+    .from('listing photos')
+    .getPublicUrl(filePath);
+
+  imageUrl = publicData.publicUrl;
+} const item = {
       id: 'local-' + Date.now(), title: form.title.trim(), price: Number(form.price),
       description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
       category: form.category, seller: user?.email || 'MercadoUSA member',
-      image: 'https://images.unsplash.com/photo-1491553895911-0055eca6402d?w=900',
+        image: imageUrl,
       created_at: new Date().toISOString()
     };
     if (isSupabaseConfigured && user) {
       const { error } = await supabase.from('listings').insert({
         title: item.title, price: item.price, description: item.description,
-        city: item.city, state: item.state, category: item.category, seller_id: data.user.id
+    city: item.city,
+state: item.state,
+category: item.category,
+seller_id: data.user.id,
+image: imageUrl
       });
       if (error) return Alert.alert(t.error, error.message);
     }
     setListings(prev => [item, ...prev]);
     setForm({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
+    setPhoto(null);
     setCreateOpen(false);
     setTab('home');
     Alert.alert(t.published, t.localDemoNotice);
@@ -328,7 +371,18 @@ const [newPassword, setNewPassword] = useState('');
               <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
               <Text style={styles.fieldLabel}>{t.category}</Text>
               <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||c}</Text></TouchableOpacity>)}</View>
-              <Text style={styles.smallNote}>{t.photoNote}</Text>
+<TouchableOpacity style={styles.secondaryButton} onPress={pickImage}>
+  <Text style={styles.secondaryText}>
+    {language === 'es' ? 'Seleccionar fotografía' : 'Select photo'}
+  </Text>
+</TouchableOpacity>
+
+{photo && (
+  <Image
+    source={{uri: photo.uri}}
+    style={{width: '100%', height: 200, borderRadius: 12, marginTop: 10}}
+  />
+)}
               <TouchableOpacity style={styles.primaryButton} onPress={publishListing}><Text style={styles.primaryText}>{t.publishFree}</Text></TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
