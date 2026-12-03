@@ -25,7 +25,10 @@ jobs:
       - name: Verify preinstalled Android SDK
         run: |
           test -d "$ANDROID_HOME"
-          sdkmanager --version
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -n "$SDKMANAGER"
+          dirname "$SDKMANAGER" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
           ls "$ANDROID_HOME/build-tools"
       - name: Verify Expo access
         run: |
