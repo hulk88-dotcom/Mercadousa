@@ -457,6 +457,7 @@ image_urls: imageUrls, ...coords
             [say('Preferencias','Preferences'),[
               ['♡',say('Mis favoritos','My favorites'),say('Artículos guardados','Saved items'),()=>setTab('favorites')],
               ['◎',say('Idioma','Language'),say('Español / Inglés','Spanish / English'),()=>setProfilePage('settings')],
+              ['⚙',say('Ajustes','Settings'),say('Configura MercadoUSA','Configure MercadoUSA'),()=>setProfilePage('preferences')],
               ['⌖',say('Mi ubicación','My location'),say('ZIP y radio de búsqueda','ZIP and search radius'),()=>setProfilePage('location')]
             ]],
             [say('Mi cuenta','My account'),[
@@ -487,6 +488,17 @@ image_urls: imageUrls, ...coords
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
           {profilePage==='name'&&<><Field label={say('Nombre visible','Display name')} value={profileName} onChangeText={setProfileName}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{const {data,error}=await supabase.auth.updateUser({data:{display_name:profileName.trim()}});if(error)return Alert.alert(t.error,error.message);setUser(data.user);setProfilePage(null);}}><Text style={styles.primaryText}>{say('Guardar','Save')}</Text></TouchableOpacity></>}
+          {profilePage==='preferences'&&<>
+            <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
+            {[
+              ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>setProfilePage('settings')],
+              ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>setProfilePage('location')],
+              ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');setProfilePage('name');}],
+              ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>setProfilePage('safety')],
+              ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>setProfilePage('help')],
+              ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
+            ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
+          </>}
           {profilePage==='settings'&&<>
             <Text style={styles.sectionTitle}>{say('Idioma','Language')}</Text>
             {[['es','Español'],['en','English']].map(([code,label])=>(
