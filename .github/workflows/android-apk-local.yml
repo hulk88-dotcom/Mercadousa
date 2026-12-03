@@ -22,7 +22,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          test -d "$ANDROID_HOME"
+          sdkmanager --version
+          ls "$ANDROID_HOME/build-tools"
       - name: Verify Expo access
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::EXPO_TOKEN repository secret is required to retrieve existing Android signing credentials"; exit 1; fi
