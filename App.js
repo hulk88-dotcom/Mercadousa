@@ -412,9 +412,9 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
       </Modal>
 
       <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
-        <SafeAreaView style={styles.modalSafe}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{flex:1,minHeight:0}}>
-            <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={[styles.formPage,{paddingBottom:32}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" nestedScrollEnabled showsVerticalScrollIndicator>
+        <SafeAreaProvider style={{flex:1}}><SafeAreaView style={{flex:1,backgroundColor:COLORS.bg}} edges={["top","bottom","left","right"]}>
+          <View style={{flex:1}}>
+            <ScrollView style={{flex:1,height:0}} contentContainerStyle={[styles.formPage,{paddingBottom:24}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" nestedScrollEnabled showsVerticalScrollIndicator>
               <TouchableOpacity onPress={() => setCreateOpen(false)} style={styles.back}><Ionicons name="arrow-back" size={22} color={COLORS.navy}/><Text style={{color:COLORS.navy}}>{t.back}</Text></TouchableOpacity>
               <Text style={styles.sectionTitle}>{editing?say('Editar producto','Edit product'):t.createListing}</Text>
               <Text style={styles.muted}>{t.freeListing}</Text>
@@ -429,12 +429,12 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
               <Field label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
               <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
               <Field label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
-              <Text style={styles.fieldLabel}>{t.category}</Text>
+              <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
               <View style={styles.formCategories}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
-            <View style={{paddingHorizontal:20,paddingBottom:12,paddingTop:4,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
+            <View style={{flexShrink:0,paddingHorizontal:20,paddingBottom:12,paddingTop:8,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
+          </View>
+        </SafeAreaView></SafeAreaProvider>
       </Modal>
 
       <Modal visible={authOpen} animationType="slide" transparent onRequestClose={() => setAuthOpen(false)}>
