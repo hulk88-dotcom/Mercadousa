@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +19,8 @@ function money(value) { return '$' + Number(value || 0).toLocaleString('en-US');
 export default function App() { return <SafeAreaProvider><Marketplace /></SafeAreaProvider>; }
 function Marketplace() {
   const [language, setLanguage] = useState('es');
+  useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
+  function changeLanguage(){const next=language==='es'?'en':'es';setLanguage(next);AsyncStorage.setItem('mercadousa.language',next).catch(()=>{});}
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -322,7 +325,7 @@ image_urls: imageUrl ? [imageUrl] : [], ...coords
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={{flexDirection:'row', alignItems:'center', gap:10}}>
-        <TouchableOpacity style={styles.langPill} onPress={() => setLanguage(language === 'es' ? 'en' : 'es')}>
+        <TouchableOpacity style={styles.langPill} onPress={changeLanguage}>
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.avatar} onPress={() => setAuthOpen(true)}>
