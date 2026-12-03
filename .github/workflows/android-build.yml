@@ -14,6 +14,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Generate branded launcher icon
+        run: |
+          python -m pip install pillow
+          mkdir -p assets
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          im=Image.new('RGB',(1024,1024),'#121212')
+          d=ImageDraw.Draw(im)
+          d.arc((382,230,642,500),180,360,fill='#D4AF37',width=34)
+          d.rounded_rectangle((260,390,764,790),radius=66,fill='#D4AF37')
+          d.line([(365,690),(365,490),(512,620),(659,490),(659,690)],fill='#FFFFFF',width=45,joint='curve')
+          im.save('assets/icon.png')
+          import json
+          p='app.json'
+          with open(p) as f: j=json.load(f)
+          j['expo']['icon']='./assets/icon.png'
+          j['expo']['android']['adaptiveIcon']={'foregroundImage':'./assets/icon.png','backgroundColor':'#121212'}
+          with open(p,'w') as f: json.dump(j,f,indent=2)
+          PY
       - name: Install dependencies
         run: npm install
       - name: Align Expo SDK dependencies
