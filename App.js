@@ -269,7 +269,7 @@ image_urls: imageUrl ? [imageUrl] : []
   const ListingCard = ({ item }) => (
     <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} activeOpacity={0.9}>
       <View>
-        <Image source={{uri: item.image}} style={styles.productImage}/>
+        <Image source={{uri: item.image_urls?.[0] || item.image}} style={styles.productImage}/>
         <TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
           <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
         </TouchableOpacity>
@@ -332,7 +332,7 @@ image_urls: imageUrl ? [imageUrl] : []
       <View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
-        <TouchableOpacity style={styles.sellButton} onPress={() => user ? setCreateOpen(true) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#fff"/></TouchableOpacity>
+  <TouchableOpacity style={styles.sellButton} onPress={() => user ? setCreateOpen(true) : setAuthOpen(true)}><Ionicons name="add" size={27} color="#fff"/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => Alert.alert(t.comingSoon, t.chatSetup)}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>
@@ -340,7 +340,7 @@ image_urls: imageUrl ? [imageUrl] : []
       <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
         {selected && <SafeAreaView style={styles.modalSafe}>
           <ScrollView>
-            <Image source={{uri:selected.image}} style={styles.detailImage}/>
+      <Image source={{uri: selected.image_urls?.[0] || selected.image}} style={styles.detailImage}/>
             <View style={styles.detailContent}>
               <TouchableOpacity style={styles.closeButton} onPress={() => setSelected(null)}><Ionicons name="close" size={24}/></TouchableOpacity>
               <Text style={styles.detailPrice}>{money(selected.price)}</Text>
