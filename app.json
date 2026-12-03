@@ -4,7 +4,7 @@
     "slug": "mercadousa",
     "scheme": "mercadousa",
     "owner": "mercadousa-app",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.tumarca.mercadousa",
-      "versionCode": 4
+      "versionCode": 5
     },
     "plugins": [
       [
@@ -33,6 +33,6 @@
         "projectId": "8b8f49ca-a96c-4d04-833a-95e1da89f014"
       }
     },
-    "icon": "./a_detailed_app_logo_style_icon_a_square_rounded_c.png"
+    "icon": "./a_square_app_icon_logo_with_rounded_corners_a_ric.png"
   }
 }

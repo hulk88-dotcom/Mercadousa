@@ -41,13 +41,13 @@ jobs:
       - name: Validate JavaScript bundle
         run: npx expo export --platform android --output-dir "$RUNNER_TEMP/mercadousa-export"
       - name: Build signed APK locally
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.4.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.5.apk"
       - name: Verify APK signature
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/MercadoUSA-1.1.4.apk"
+          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/MercadoUSA-1.1.5.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.1.4-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.1.4.apk
+          name: MercadoUSA-1.1.5-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.1.5.apk
           if-no-files-found: error
