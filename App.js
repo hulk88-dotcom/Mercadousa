@@ -601,12 +601,12 @@ image_urls: imageUrls, ...coords
                 </ScrollView>
                 <Text style={[styles.muted,{marginTop:10}]}>{photo.length}/7 {say('fotografías','photos')} · {say('Desliza para ver todas','Swipe to see all')}</Text>
               </View>
-              <Field label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
-              <Field label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
-              <Field label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
-              <Field label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
-              <Field label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
-              <Field label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
+              <Field goldOutline label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
+              <Field goldOutline label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
+              <Field goldOutline label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
+              <Field goldOutline label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
+              <Field goldOutline label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
+              <Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
               <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
               <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
@@ -688,8 +688,8 @@ function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setF
 function Tab({icon,label,active,onPress}) {
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;
 }
-function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry}) {
-  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
+function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry,goldOutline}) {
+  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,goldOutline&&{borderColor:COLORS.green,borderWidth:1.5},multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
 }
 
 const styles = StyleSheet.create({
