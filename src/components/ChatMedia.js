@@ -58,14 +58,10 @@ export function ChatMediaTools({ say, send, disabled, accent }) {
     }
     const options = { mediaTypes: ['images'], quality: 0.65, base64: true };
     const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    if (!result.canceled && alive.current) {
-      const jpeg = result.assets[0].base64;
-      if (!jpeg) throw Error(say('No se pudo leer la imagen', 'Could not read image'));
-      const file = FileSystem.cacheDirectory + 'chat-' + Date.now() + '.jpg';
-      await FileSystem.writeAsStringAsync(file, jpeg, { encoding: FileSystem.EncodingType.Base64 });
-      try { await send(file, 'photo'); }
-      finally { await FileSystem.deleteAsync(file, { idempotent: true }); }
-    }
+    if (result.canceled || !alive.current) return;
+    const asset = result.assets[0];
+    if (!asset?.base64) throw Error(say('No se pudo leer la imagen', 'Could not read image'));
+    await send(asset.uri, 'image', asset.base64);
   }
 
   async function finish(shouldSend) {
@@ -125,7 +121,7 @@ export function ChatMedia({ message, say, color }) {
   useEffect(() => {
     mounted.current = true;
     let active = true;
-    if (message.media_kind === 'photo') {
+    if (message.media_kind === 'image') {
       bucket().createSignedUrl(message.media_path, 300).then(({data, error}) => {
         if (active) { setUrl(data?.signedUrl); setFailed(!!error); }
       }, () => { if (active) setFailed(true); });
