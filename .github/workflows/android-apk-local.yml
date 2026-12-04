@@ -6,7 +6,6 @@ on:
     paths: ['.github/workflows/android-apk-local.yml']
 permissions:
   contents: write
-  actions: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -43,22 +42,20 @@ jobs:
       - name: Validate JavaScript bundle
         run: npx expo export --platform android --output-dir "$RUNNER_TEMP/mercadousa-export"
       - name: Download previous signed APK
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 47194095556
-          name: MercadoUSA-1.1.5-Android
-          path: ${{ runner.temp }}/mercadousa-signature-baseline
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.1.6/MercadoUSA-1.1.6.apk" \
+            --output "$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
       - name: Build signed APK locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.7.apk"
       - name: Verify signing certificate and Android version
         run: |
           sdkmanager "build-tools;35.0.0"
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
-          original_apk="$RUNNER_TEMP/mercadousa-signature-baseline/MercadoUSA-1.1.5.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
+          original_apk="$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.1.7.apk"
           certificate() {
             local report digest
             report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
@@ -86,21 +83,20 @@ jobs:
           echo "$release_package"
           [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
           [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.1.6'"* ]]
+          [[ "$release_package" == *"versionName='1.1.7'"* ]]
           previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
           release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ -n "$previous_code" && -n "$release_code" ]]
-          [[ "$release_code" -gt "$previous_code" ]]
+          [[ "$previous_code" == 6 && "$release_code" == 7 ]]
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.1.6-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.1.6.apk
+          name: MercadoUSA-1.1.7-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.1.7.apk
           if-no-files-found: error
       - name: Publish verified APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.1.6 "$RUNNER_TEMP/MercadoUSA-1.1.6.apk" \
+          gh release create v1.1.7 "$RUNNER_TEMP/MercadoUSA-1.1.7.apk" \
             --target "$GITHUB_SHA" \
-            --title "MercadoUSA 1.1.6" \
-            --notes "APK de Android firmada con el mismo certificado que la versión 1.1.5. Puedes instalarla sobre la versión anterior sin desinstalarla."
+            --title "MercadoUSA 1.1.7" \
+            --notes "APK de Android firmada con el mismo certificado que la versión 1.1.6. Puedes instalarla sobre la versión anterior sin desinstalarla."

@@ -72,7 +72,31 @@ function Marketplace() {
   }
   function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
   async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select('*').order('created_at',{ascending:false});if(error)Alert.alert('Error',error.message);else setThreads(data||[]);}
-  async function openThread(item){if(!user){setSelected(null);setAuthOpen(true);return;}if(item.seller_id===user.id)return;const q=await supabase.from('conversations').select('*').eq('listing_id',item.id).eq('buyer_id',user.id).maybeSingle();if(q.error)return Alert.alert('Error',q.error.message);let row=q.data;if(!row){const r=await supabase.from('conversations').insert({listing_id:item.id,buyer_id:user.id,seller_id:item.seller_id}).select().single();if(r.error)return Alert.alert('Error',r.error.message);row=r.data;}setSelected(null);setTab('messages');setThread(row);}
+  async function openThread(item, initialDraft = '') {
+    if (!user) {
+      setSelected(null);
+      setAuthOpen(true);
+      return;
+    }
+    if (!item.seller_id || item.seller_id === user.id) return;
+
+    const { data: existing, error } = await supabase.from('conversations')
+      .select('*').eq('listing_id', item.id).eq('buyer_id', user.id).maybeSingle();
+    if (error) return Alert.alert(t.error, error.message);
+
+    let conversation = existing;
+    if (!conversation) {
+      const { data, error: insertError } = await supabase.from('conversations')
+        .insert({ listing_id: item.id, buyer_id: user.id, seller_id: item.seller_id })
+        .select().single();
+      if (insertError) return Alert.alert(t.error, insertError.message);
+      conversation = data;
+    }
+    setDraft(initialDraft);
+    setSelected(null);
+    setTab('messages');
+    setThread(conversation);
+  }
   async function refreshMessages(){if(!thread)return;const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',thread.id).order('created_at');if(!error)setMessages(data||[]);}
   async function sendMessage(){if(!draft.trim()||!thread||!user||busy)return;setBusy(true);try{const {error}=await supabase.from('messages').insert({conversation_id:thread.id,sender_id:user.id,body:draft.trim()});if(error)throw error;setDraft('');await refreshMessages();}catch(e){Alert.alert('Error',e.message);}finally{setBusy(false);}}
   useEffect(()=>{if(tab==='messages'&&user)loadThreads();},[tab,user]);
@@ -233,7 +257,7 @@ const [newPassword, setNewPassword] = useState('');
     return matchesQuery && matchesCategory && matchesTab && (!origin || (hasCoordinates(item) && miles(origin,item)<=radius));
   }), [listings, query, category, tab, favorites, origin, radius]);
 
-  const toggleFavorite = async id => { if(!user)return setAuthOpen(true);const exists=favorites.includes(id);const r=exists?await supabase.from('favorites').delete().eq('user_id',user.id).eq('listing_id',id):await supabase.from('favorites').insert({user_id:user.id,listing_id:id});if(r.error)return Alert.alert('Error',r.error.message);setFavorites(prev=>exists?prev.filter(x=>x!==id):[...prev,id]);};
+  const toggleFavorite = async id => { if(!user){setSelected(null);setAuthOpen(true);return;}const exists=favorites.includes(id);const r=exists?await supabase.from('favorites').delete().eq('user_id',user.id).eq('listing_id',id):await supabase.from('favorites').insert({user_id:user.id,listing_id:id});if(r.error)return Alert.alert('Error',r.error.message);setFavorites(prev=>exists?prev.filter(x=>x!==id):[...prev,id]);};
 
   async function signIn() {
     if (!isSupabaseConfigured) {
@@ -282,7 +306,9 @@ const [newPassword, setNewPassword] = useState('');
         'Inicia sesión nuevamente para publicar.'
       );
     }
-    if (!form.title.trim() || !Number.isFinite(Number(form.price)) || (form.category!=='Free Items' && (!form.price.trim() || Number(form.price)<=0)) || !form.city.trim() || !form.state.trim()) {
+    const price = form.category === 'Free Items' ? 0 : Number(form.price);
+    const invalidPrice = form.category !== 'Free Items' && (!Number.isFinite(price) || price <= 0);
+    if (!form.title.trim() || invalidPrice || !form.city.trim() || !form.state.trim()) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
     let imageUrls=[];
@@ -299,7 +325,7 @@ const [newPassword, setNewPassword] = useState('');
       }
     } catch(e){return Alert.alert(say('Error de fotografía','Photo error'),e.message);}
     const item = {
-      id: 'local-' + Date.now(), title: form.title.trim(), price: form.category==='Free Items'?0:Number(form.price),
+      id: 'local-' + Date.now(), title: form.title.trim(), price,
       description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
       category: form.category, seller: user?.email || 'MercadoUSA member',
         image_urls: imageUrls,
@@ -576,16 +602,16 @@ image_urls: imageUrls, ...coords
               <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
               <View style={{flexDirection:'row',gap:12,marginVertical:12}}>
               <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>toggleFavorite(selected.id)}><Text style={styles.secondaryText}>{favorites.includes(selected.id)?'♥':'♡'} {say('Guardar','Save')}</Text></TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>Share.share({message:selected.title+' · '+money(selected.price)+' · '+selected.city+', '+selected.state+' · MercadoUSA'}).catch(e=>Alert.alert(t.error,e.message))}><Text style={styles.secondaryText}>{say('Compartir','Share')}</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>Share.share({message:selected.title+' · '+(Number(selected.price)===0?say('GRATIS','FREE'):money(selected.price))+' · '+selected.city+', '+selected.state+' · MercadoUSA'}).catch(e=>Alert.alert(t.error,e.message))}><Text style={styles.secondaryText}>{say('Compartir','Share')}</Text></TouchableOpacity>
               </View>
               {origin&&Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude)&&<Text style={styles.muted}>{Math.round(miles(origin,selected))} mi · {say('Distancia aproximada','Approximate distance')}</Text>}
-              {user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>{setDraft(say('Hola, ¿sigue disponible?','Hi, is this still available?'));openThread(selected);}}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
+              {selected.seller_id&&user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
               <Text style={styles.sectionTitle}>{t.description}</Text>
               <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
               <Text style={styles.muted}>{t.seller}: {selected.seller || t.member}</Text>
-              <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>
-              {user?.id===selected.seller_id && <><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
+              {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
+              {user && user.id===selected.seller_id && <><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
             </View>
           </ScrollView>
@@ -608,7 +634,7 @@ image_urls: imageUrls, ...coords
                 <Text style={[styles.muted,{marginTop:10}]}>{photo.length}/7 {say('fotografías','photos')} · {say('Desliza para ver todas','Swipe to see all')}</Text>
               </View>
               <Field goldOutline label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
-              <Field goldOutline label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>
+              {form.category !== 'Free Items' && <Field goldOutline label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>}
               <Field goldOutline label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
               <Field goldOutline label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
               <Field goldOutline label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
