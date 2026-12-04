@@ -706,7 +706,7 @@ image_urls: imageUrls, ...coords
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={{flexDirection:'row', alignItems:'center', gap:6}}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:27,color:COLORS.green}}>⚙</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#D4AF37" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="#202020"/></svg>'}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
 <Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
 {unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
