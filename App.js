@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -13,7 +14,12 @@ import { translations } from './src/i18n/translations';
 import CompactMap, { hasCoordinates } from './src/components/CompactMap';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
-const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Free Items', 'Rooms for Rent', 'Studios for Rent', 'Apartments for Rent', "Shoes", "Kitchen", "Appliances", "Furniture", "Cell Phones", "Computers", "Jewelry & Watches", "Garden", "Video Games", "Baby Items", "Pet Supplies", "Bicycles", "Books", "Musical Instruments", "Beauty & Personal Care", 'Other'];
+import LandscapeGallery from './src/components/LandscapeGallery';
+import { categoryLabel, listingCategories } from './src/data/categories.mjs';
+import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/data/featured.mjs';
+import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
+import { showLocalMessage, useMessageNotifications } from './src/lib/messageNotifications';
+const CATEGORIES = ['All', ...listingCategories];
 const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
@@ -91,10 +97,22 @@ function Marketplace() {
   const [noticeOpen,setNoticeOpen]=useState(false);
   const [incoming,setIncoming]=useState([]);
   const [seenNotices,setSeenNotices]=useState([]);
+  const seenNoticeIds = useRef([]);
+  const currentUserId = useRef(null);
+  currentUserId.current = user?.id;
+  const messageNotifications = useMessageNotifications(user?.id, async ({ conversationId, messageId }) => {
+    const account = user?.id;
+    if (!account || typeof conversationId !== 'string') return;
+    const { data } = await supabase.from('conversations').select('*').eq('id', conversationId).maybeSingle();
+    if (data && account === currentUserId.current && [data.buyer_id, data.seller_id].includes(account)) {
+      readNotice({ id: messageId, conversation: data });
+    }
+  });
   useEffect(()=>{
-    setIncoming([]);setSeenNotices([]);setNoticeOpen(false);
+    setIncoming([]);setSeenNotices([]);seenNoticeIds.current=[];setNoticeOpen(false);
     if(!user?.id)return;
     let active=true,running=false;
+    let previousIds;
     const key='mercadousa.noticeSeen.'+user.id;
     async function poll(){
       if(running)return;running=true;
@@ -102,21 +120,39 @@ function Marketplace() {
         const {data:convos,error}=await supabase.from('conversations').select('*').or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id);
         if(error||!active)return;
         const ids=(convos||[]).map(c=>c.id);
-        if(!ids.length)return;
+        if(!ids.length){setIncoming([]);previousIds=new Set();return;}
         const {data:rows,error:err}=await supabase.from('messages').select('*').in('conversation_id',ids).neq('sender_id',user.id).order('created_at',{ascending:false}).limit(100);
         if(err||!active)return;
-        setIncoming((rows||[]).map(m=>({...m,conversation:convos.find(c=>c.id===m.conversation_id)})));
+        const messages = rows || [];
+        if (previousIds) {
+          const latest = messages.find(message => !previousIds.has(message.id) &&
+            Date.now() - Date.parse(message.created_at) < 60_000);
+          if (latest) showLocalMessage(latest, user.id)?.catch(() => {});
+        }
+        previousIds = new Set(messages.map(message => message.id));
+        setIncoming(messages.map(m=>({...m,conversation:convos.find(c=>c.id===m.conversation_id)})));
       }finally{running=false;}
     }
-    AsyncStorage.getItem(key).then(v=>{if(active&&v)setSeenNotices(JSON.parse(v));}).catch(()=>{});
+    AsyncStorage.getItem(key).then(value => {
+      if (!active || !value) return;
+      const ids = JSON.parse(value);
+      if (!Array.isArray(ids)) return;
+      seenNoticeIds.current = [...new Set([...ids, ...seenNoticeIds.current])];
+      setSeenNotices(seenNoticeIds.current);
+    }).catch(()=>{});
     poll().catch(()=>{});const timer=setInterval(()=>poll().catch(()=>{}),5000);
     return()=>{active=false;clearInterval(timer);};
   },[user?.id]);
   const unreadNotices=incoming.filter(m=>!seenNotices.includes(m.id)).length;
   function readNotice(m){
-    const next=[...new Set([...seenNotices,m.id])];
-    setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});
-    setNoticeOpen(false);setSelected(null);setTab('messages');setThread(m.conversation);
+    if (!user) return;
+    if (typeof m.id === 'string') {
+      const next = [...new Set([...seenNoticeIds.current, m.id])];
+      seenNoticeIds.current = next;
+      setSeenNotices(next);
+      AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});
+    }
+    setNoticeOpen(false);setSelected(null);setDraft('');setTab('messages');setThread(m.conversation);
   }
   const [thread,setThread]=useState(null);
   const [messages,setMessages]=useState([]);
@@ -194,6 +230,43 @@ function Marketplace() {
   const [authOpen, setAuthOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phoneMode, setPhoneMode] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [smsNumber, setSmsNumber] = useState(null);
+  const [smsCode, setSmsCode] = useState('');
+  const [smsBusy, setSmsBusy] = useState(false);
+  const smsEnabled = isSupabaseConfigured && Constants.expoConfig?.extra?.smsEnabled === true;
+
+  function closeAuth() {
+    setAuthOpen(false);
+    setPhoneMode(false);
+    setPhone('');
+    setSmsNumber(null);
+    setSmsCode('');
+  }
+
+  async function submitPhone() {
+    if (!smsEnabled || smsBusy) return;
+    const number = smsNumber || normalizePhone(phone);
+    if (!number) return Alert.alert(say('Incluye el código de país, por ejemplo +1.', 'Include the country code, for example +1.'));
+    if (smsNumber && !isSmsCode(smsCode)) return Alert.alert(say('Ingresa el código de 6 dígitos.', 'Enter the 6-digit code.'));
+    setSmsBusy(true);
+    try {
+      if (smsNumber) {
+        const { data, error } = await supabase.auth.verifyOtp({ phone: number, token: smsCode, type: 'sms' });
+        if (error) throw error;
+        if (data.session) closeAuth();
+      } else {
+        const { error } = await supabase.auth.signInWithOtp({ phone: number, options: { channel: 'sms' } });
+        if (error) throw error;
+        setSmsNumber(number);
+      }
+    } catch (error) {
+      Alert.alert(say('Error de verificación', 'Verification error'), error.message);
+    } finally {
+      setSmsBusy(false);
+    }
+  }
   const [resetOpen, setResetOpen] = useState(false);
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState([]);
@@ -334,12 +407,20 @@ const [newPassword, setNewPassword] = useState('');
     loadListings();
   }, [user]);
   useEffect(() => { if (!isSupabaseConfigured) return; supabase.auth.getSession().then(({data})=>setUser(data.session?.user || null)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user || null)); return ()=>subscription.unsubscribe(); }, []);
-  const visibleListings = useMemo(() => listings.filter(item => {
+  const [featuredClock, setFeaturedClock] = useState(Date.now);
+  useEffect(() => {
+    const next = Math.min(...listings.map(item => Date.parse(item.featured_until))
+      .filter(expiration => expiration > featuredClock));
+    if (!Number.isFinite(next)) return;
+    const timeout = setTimeout(() => setFeaturedClock(Date.now()), Math.min(Math.max(next - Date.now(), 1), 2147483647));
+    return () => clearTimeout(timeout);
+  }, [listings, featuredClock]);
+  const visibleListings = useMemo(() => sortFeatured(listings.filter(item => {
     const matchesQuery = (item.title + ' ' + item.city + ' ' + item.state + ' ' + item.category).toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'All' || item.category === category;
     const matchesTab = tab !== 'favorites' || favorites.includes(item.id);
     return matchesQuery && matchesCategory && matchesTab && (!origin || (hasCoordinates(item) && miles(origin,item)<=radius));
-  }), [listings, query, category, tab, favorites, origin, radius]);
+  }), Date.now()), [listings, query, category, tab, favorites, origin, radius, featuredClock]);
 
   const toggleFavorite = async id => { if(!user){setSelected(null);setAuthOpen(true);return;}const exists=favorites.includes(id);const r=exists?await supabase.from('favorites').delete().eq('user_id',user.id).eq('listing_id',id):await supabase.from('favorites').insert({user_id:user.id,listing_id:id});if(r.error)return Alert.alert('Error',r.error.message);setFavorites(prev=>exists?prev.filter(x=>x!==id):[...prev,id]);};
 
@@ -494,8 +575,8 @@ image_urls: imageUrls, ...coords
       </View>
       <View style={{flexDirection:'row', alignItems:'center', gap:10}}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
-<Text style={{fontSize:24,color:COLORS.green}}>🔔</Text>
-{unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{Math.min(unreadNotices,99)}</Text></View>}
+<Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
+{unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
 </TouchableOpacity>
 <TouchableOpacity style={styles.langPill} onPress={()=>changeLanguage(language==='es'?'en':'es')}>
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
@@ -517,6 +598,7 @@ image_urls: imageUrls, ...coords
       </View>
       <View style={styles.cardInfo}>
         <Text style={styles.price}>{(Number(item.price)===0?say('GRATIS','FREE'):money(item.price))}</Text>
+        {isFeatured(item)&&<Text style={{color:COLORS.green,fontSize:11,fontWeight:'800'}}>{say('Destacado','Featured')}</Text>}
         <Text style={styles.productTitle} numberOfLines={2}>{item.title}</Text>
         <Text style={styles.location}><Ionicons name="location-outline" size={12}/> {item.city}, {item.state}</Text>
       </View>
@@ -646,6 +728,7 @@ image_urls: imageUrls, ...coords
           {tab === 'home' && <>
             <Text style={styles.heroTitle}>{t.hero}</Text>
             <Text style={styles.heroSub}>{t.heroSub}</Text>
+            <LandscapeGallery language={language} />
             <View style={styles.searchBox}>
               <Ionicons name="search" size={19} color={COLORS.muted}/>
               <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor="#9CA3AF" style={styles.searchInput}/>
@@ -657,8 +740,8 @@ image_urls: imageUrls, ...coords
             </View>
             {homeMap&&<>{locationControls}<CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius} listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/></>}
             {allCategories?<View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:12,marginVertical:14}}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{(c==='Fashion'?say('Ropa','Clothing'):t.categories[c]) || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta',"Shoes":"Zapatos","Kitchen":"Cocina","Appliances":"Electrodomésticos","Furniture":"Muebles","Cell Phones":"Celulares","Computers":"Computadoras","Jewelry & Watches":"Joyas y relojes","Garden":"Jardinería","Video Games":"Videojuegos","Baby Items":"Artículos para bebés","Pet Supplies":"Accesorios para mascotas","Bicycles":"Bicicletas","Books":"Libros","Musical Instruments":"Instrumentos musicales","Beauty & Personal Care":"Belleza y cuidado personal"}[c]||c):c)}</Text></TouchableOpacity>)}
-            </View>:<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginVertical:8}}>{CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{marginRight:8,minHeight:44,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:16,color:category===c?"#121212":COLORS.green,marginBottom:2}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{(c==='Fashion'?say('Ropa','Clothing'):t.categories[c]) || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta',"Shoes":"Zapatos","Kitchen":"Cocina","Appliances":"Electrodomésticos","Furniture":"Muebles","Cell Phones":"Celulares","Computers":"Computadoras","Jewelry & Watches":"Joyas y relojes","Garden":"Jardinería","Video Games":"Videojuegos","Baby Items":"Artículos para bebés","Pet Supplies":"Accesorios para mascotas","Bicycles":"Bicicletas","Books":"Libros","Musical Instruments":"Instrumentos musicales","Beauty & Personal Care":"Belleza y cuidado personal"}[c]||c):c)}</Text></TouchableOpacity>)}
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}
+            </View>:<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginVertical:8}}>{CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{marginRight:8,minHeight:44,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:16,color:category===c?"#121212":COLORS.green,marginBottom:2}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}
             </ScrollView>}
             {category!=='All'&&<TouchableOpacity onPress={()=>setCategory('All')} style={{alignSelf:'flex-start',paddingVertical:6}}><Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Quitar filtro de categoría','Clear category filter')} ×</Text></TouchableOpacity>}
           </>}
@@ -695,6 +778,13 @@ image_urls: imageUrls, ...coords
 <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:20}}>
 <ScrollView style={{maxHeight:'85%',backgroundColor:COLORS.white,borderRadius:20}} contentContainerStyle={{padding:18}}>
 <Text style={{color:COLORS.green,fontSize:22,fontWeight:'800'}}>{say('Notificaciones','Notifications')}</Text>
+{messageNotifications.android && !messageNotifications.allowed && <TouchableOpacity style={styles.secondaryButton} onPress={async () => {
+  try {
+    if (await messageNotifications.enable() === false) await Linking.openSettings();
+  } catch (_) {
+    Alert.alert(say('No se pudo activar el aviso','Could not enable notifications'));
+  }
+}}><Text style={styles.secondaryText}>{say('Activar avisos de Android','Enable Android notifications')}</Text></TouchableOpacity>}
 {!incoming.length&&<Text style={styles.bodyText}>{say('No tienes mensajes nuevos','No new messages')}</Text>}
 {incoming.map(m=><TouchableOpacity key={m.id} onPress={()=>readNotice(m)} style={{padding:14,borderBottomWidth:1,borderColor:COLORS.line}}><Text style={{color:COLORS.green,fontWeight:seenNotices.includes(m.id)?'400':'800'}}>{say('Mensaje recibido','Message received')}</Text><Text numberOfLines={2} style={styles.bodyText}>{m.body}</Text></TouchableOpacity>)}
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setNoticeOpen(false)}><Text style={styles.primaryText}>{say('Cerrar','Close')}</Text></TouchableOpacity>
@@ -703,9 +793,9 @@ image_urls: imageUrls, ...coords
 <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.8)',justifyContent:'center',padding:24}}>
 <View style={{backgroundColor:COLORS.white,borderColor:COLORS.green,borderWidth:1,borderRadius:22,padding:24}}>
 <Text style={{color:COLORS.green,fontSize:26,fontWeight:'900',textAlign:'center'}}>{say('Destaca tu producto','Boost your listing')}</Text>
-<Text style={{color:COLORS.green,fontSize:34,fontWeight:'900',textAlign:'center',marginTop:16}}>$1.99</Text>
-<Text style={{color:COLORS.navy,textAlign:'center',marginBottom:16}}>{say('Pago único · 7 días','One-time payment · 7 days')}</Text>
-{[say('Mayor visibilidad en publicaciones','More visibility in listings'),say('Etiqueta de producto destacado','Featured listing badge'),say('Prioridad en búsquedas relevantes','Priority in relevant searches'),say('Estadísticas de visitas','Listing view statistics'),say('Sin renovación automática','No automatic renewal')].map(v=><Text key={v} style={{color:COLORS.navy,marginVertical:6}}>✓ {v}</Text>)}
+<Text style={{color:COLORS.green,fontSize:34,fontWeight:'900',textAlign:'center',marginTop:16}}>{featuredPrice}</Text>
+<Text style={{color:COLORS.navy,textAlign:'center',marginBottom:16}}>{say(`Pago único · ${featuredOffer.days} días`,`One-time payment · ${featuredOffer.days} days`)}</Text>
+{[say('Mayor visibilidad en publicaciones','More visibility in listings'),say('Etiqueta de producto destacado','Featured listing badge'),say('Prioridad en búsquedas relevantes','Priority in relevant searches'),say('Sin renovación automática','No automatic renewal')].map(v=><Text key={v} style={{color:COLORS.navy,marginVertical:6}}>✓ {v}</Text>)}
 <Text style={{color:COLORS.muted,marginTop:18,textAlign:'center'}}>{say('Próximamente. Los pagos todavía no están disponibles.','Coming soon. Payments are not available yet.')}</Text>
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setBoostInfo(false)}><Text style={styles.primaryText}>{say('Continuar gratis','Continue free')}</Text></TouchableOpacity>
 </View></View></Modal>
@@ -729,7 +819,7 @@ image_urls: imageUrls, ...coords
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
               <Text style={styles.muted}>{t.seller}: {selected.seller || t.member}</Text>
               {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
-              {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say('Destacar publicación · $1.99','Boost listing · $1.99')}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
+              {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say(`Destacar publicación · ${featuredPrice}`,`Boost listing · ${featuredPrice}`)}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
             </View>
           </ScrollView>
@@ -758,18 +848,33 @@ image_urls: imageUrls, ...coords
               <Field goldOutline label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
               <Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
               <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
-              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta',"Shoes":"Zapatos","Kitchen":"Cocina","Appliances":"Electrodomésticos","Furniture":"Muebles","Cell Phones":"Celulares","Computers":"Computadoras","Jewelry & Watches":"Joyas y relojes","Garden":"Jardinería","Video Games":"Videojuegos","Baby Items":"Artículos para bebés","Pet Supplies":"Accesorios para mascotas","Bicycles":"Bicicletas","Books":"Libros","Musical Instruments":"Instrumentos musicales","Beauty & Personal Care":"Belleza y cuidado personal"}[c]||c):c)}</Text></TouchableOpacity>)}</View>
+              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{listingCategories.map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
             <View style={{flexShrink:0,paddingHorizontal:20,paddingBottom:12,paddingTop:8,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
           </View>
         </SafeAreaView></SafeAreaProvider>
       </Modal>
 
-      <Modal visible={authOpen} animationType="slide" transparent onRequestClose={() => setAuthOpen(false)}>
+      <Modal visible={authOpen} animationType="slide" transparent onRequestClose={() => { if (!smsBusy) closeAuth(); }}>
         <View style={styles.overlay}><View style={styles.authCard}>
-          <TouchableOpacity style={styles.closeAuth} onPress={() => setAuthOpen(false)}><Ionicons name="close" size={22} color={COLORS.navy}/></TouchableOpacity>
+          <TouchableOpacity style={styles.closeAuth} disabled={smsBusy} onPress={closeAuth}><Ionicons name="close" size={22} color={COLORS.navy}/></TouchableOpacity>
           <Text style={styles.sectionTitle}>{t.welcome}</Text>
           <Text style={styles.muted}>{t.authSubtitle}</Text>
+          {phoneMode ? <>
+            <Field label={say('Número de celular','Mobile number')} value={smsNumber || phone} onChangeText={setPhone}
+              editable={!smsNumber && !smsBusy} placeholder="+1" keyboardType="phone-pad"/>
+            {smsNumber && <Field label={say('Código SMS','SMS code')} value={smsCode}
+              onChangeText={value => setSmsCode(value.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"/>}
+            <TouchableOpacity style={styles.primaryButton} disabled={smsBusy || !smsEnabled} onPress={submitPhone}>
+              <Text style={styles.primaryText}>{smsBusy ? say('Espera…','Please wait…') : smsNumber ? say('Verificar código','Verify code') : say('Enviar código','Send code')}</Text>
+            </TouchableOpacity>
+            {smsNumber && <TouchableOpacity style={styles.secondaryButton} disabled={smsBusy} onPress={()=>{setSmsNumber(null);setSmsCode('');}}>
+              <Text style={styles.secondaryText}>{say('Cambiar número o reenviar','Change number or resend')}</Text>
+            </TouchableOpacity>}
+            <TouchableOpacity style={styles.secondaryButton} disabled={smsBusy} onPress={()=>{setPhoneMode(false);setSmsNumber(null);setSmsCode('');}}>
+              <Text style={styles.secondaryText}>{say('Usar correo','Use email')}</Text>
+            </TouchableOpacity>
+          </> : <>
           <Field label={t.email} value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"/>
           <Field label={t.password} value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry/>
           <TouchableOpacity style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity>
@@ -782,6 +887,10 @@ image_urls: imageUrls, ...coords
     {language === 'es' ? '¿Olvidaste tu contraseña?' : 'Forgot password?'}
   </Text>
 </TouchableOpacity>
+          {smsEnabled ? <TouchableOpacity style={styles.secondaryButton} onPress={()=>setPhoneMode(true)}>
+            <Text style={styles.secondaryText}>{say('Acceder o registrarse con celular','Sign in or register with mobile')}</Text>
+          </TouchableOpacity> : <Text style={styles.smallNote}>{say('Registro por SMS próximamente.','SMS registration coming soon.')}</Text>}
+          </>}
           {!isSupabaseConfigured && (
   <Text style={styles.smallNote}>{t.backendSetup}</Text>
 )}
@@ -838,8 +947,8 @@ function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setF
 function Tab({icon,label,active,onPress}) {
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;
 }
-function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry,goldOutline}) {
-  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,goldOutline&&{borderColor:COLORS.green,borderWidth:1.5},multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
+function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry,goldOutline,editable}) {
+  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} editable={editable} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,goldOutline&&{borderColor:COLORS.green,borderWidth:1.5},multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
 }
 
 const styles = StyleSheet.create({

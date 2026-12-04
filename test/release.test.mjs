@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+import { categoryLabel, listingCategories } from '../src/data/categories.mjs';
+import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from '../src/data/featured.mjs';
+import { isSmsCode, normalizePhone } from '../src/lib/phone.mjs';
+
+test('29 publishable categories include every existing category identifier', () => {
+  const previous = ['Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids',
+    'Tools', 'Auto Parts', 'Free Items', 'Rooms for Rent', 'Studios for Rent',
+    'Apartments for Rent', 'Shoes', 'Kitchen', 'Appliances', 'Furniture', 'Cell Phones',
+    'Computers', 'Jewelry & Watches', 'Garden', 'Video Games', 'Baby Items',
+    'Pet Supplies', 'Bicycles', 'Books', 'Musical Instruments', 'Beauty & Personal Care', 'Other'];
+  assert.equal(new Set(listingCategories).size, 29);
+  assert.ok(previous.every(category => listingCategories.includes(category)));
+  assert.ok(!listingCategories.includes('All'));
+  for (const language of ['es', 'en']) {
+    const labels = listingCategories.map(category => categoryLabel(category, language));
+    assert.equal(new Set(labels).size, 29);
+    assert.ok(labels.every(label => label.length > 0));
+  }
+});
+
+test('featured offer costs USD 1.99 once for seven days; expired listings lose priority', () => {
+  assert.deepEqual(featuredOffer, { cents: 199, currency: 'USD', days: 7 });
+  assert.equal(featuredPrice, '$1.99');
+  const now = Date.parse('2026-12-04T00:00:00Z');
+  const active = { featured_until: new Date(now + 1).toISOString() };
+  const expired = { featured_until: new Date(now).toISOString() };
+  const regular = {};
+  assert.equal(isFeatured(expired, now), false);
+  assert.deepEqual(sortFeatured([regular, expired, active], now), [active, regular, expired]);
+});
+
+test('SMS registration requires an international phone number and a six-digit code', () => {
+  assert.equal(normalizePhone('+1 (415) 555-0100'), '+14155550100');
+  assert.equal(normalizePhone('4155550100'), null);
+  assert.equal(normalizePhone('+0 4155550100'), null);
+  assert.equal(normalizePhone('+1 415 555 0100 x12'), null);
+  assert.ok(isSmsCode('012345'));
+  assert.ok(!isSmsCode('1234567'));
+});
+
+test('all ten landscapes are bundled and attributed, including Cancún', () => {
+  const dir = new URL('../assets/landscapes/', import.meta.url);
+  const assets = readdirSync(dir).filter(file => file.endsWith('.jpg'));
+  assert.equal(assets.length, 10);
+  const manifest = readFileSync(new URL('../src/data/landscapes.js', import.meta.url), 'utf8');
+  assert.match(manifest, /Cancún, México/);
+  for (const file of assets) {
+    const row = manifest.split('\n  },').find(entry => entry.includes(`/${file}'`));
+    assert.ok(row?.includes('commons.wikimedia.org/wiki/File:') && row.includes('licenseUrl'));
+    assert.equal(readFileSync(new URL(file, dir)).readUInt16BE(), 0xffd8);
+  }
+});
+
+test('Android keeps the existing package ID and advances to versionCode 8', () => {
+  const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
+  assert.equal(expo.version, '1.1.8');
+  assert.equal(expo.android.package, 'com.tumarca.mercadousa');
+  assert.equal(expo.android.versionCode, 8);
+  assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
+});

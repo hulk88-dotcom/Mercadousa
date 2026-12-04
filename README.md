@@ -50,3 +50,33 @@ Name: MercadoUSA
 Tagline: Compra local. Vende fácil. / Shop local. Sell easy.
 Palette: deep navy `#172B4D`, marketplace green `#16A36A`, soft background `#F7F8FA`.
 Business model: free listings and no in-app checkout; potential third-party ads and optional promoted listings later.
+
+## Android 1.1.8
+
+La compilación firmada usa el perfil EAS `preview` y el secreto existente
+`EXPO_TOKEN`. El flujo comprueba paquete, versión y certificado contra la APK
+1.1.7 antes de publicar. Las pruebas locales se ejecutan con `npm test`
+en Node.js 22.
+
+- **Avisos de mensajes.** La campana usa la bandeja por cuenta. Android puede
+  emitir sonido y vibración con los permisos y ajustes del usuario. Los avisos
+  locales se emiten mientras la app está abierta. Para recibir push con la app
+  cerrada, registra `com.tumarca.mercadousa` en Firebase, guarda el
+  `google-services.json` codificado en Base64 como secreto de Actions
+  `GOOGLE_SERVICES_JSON_BASE64` y configura la credencial FCM v1 en el proyecto
+  Expo existente. En Expo habilita la seguridad del servicio push y guarda el
+  token de acceso de Expo en Supabase Vault como
+  `mercadousa_expo_push_access_token`. Aplica la migración de esta versión y
+  comprueba el envío con dos cuentas en un dispositivo. Los avisos en Android
+  muestran un texto genérico y abren la conversación tras comprobar acceso.
+- **SMS.** El flujo queda desactivado en la compilación de release. Para
+  probarlo en una compilación posterior, configura primero el proveedor real
+  en Supabase Auth, habilita la confirmación por teléfono y compila con
+  `MERCADOUSA_SMS_ENABLED=true`. Las cuentas por correo conservan su acceso.
+- **Destacados.** La oferta se muestra al propietario. La app lee el vencimiento
+  protegido `featured_until` y prioriza las publicaciones activas. Cualquier
+  futura integración de cobro tendrá que verificar un pago real de 199
+  centavos USD en el servidor antes de activar los siete días. Esta versión
+  no crea pagos.
+- **Fotografías.** El carrusel de Inicio incluye diez imágenes de Wikimedia
+  Commons. Cada imagen muestra su autor, origen y licencia al abrirla.

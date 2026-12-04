@@ -4,7 +4,7 @@
     "slug": "mercadousa",
     "scheme": "mercadousa",
     "owner": "mercadousa-app",
-    "version": "1.1.7",
+    "version": "1.1.8",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.tumarca.mercadousa",
-      "versionCode": 7
+      "versionCode": 8
     },
     "plugins": [
       [
@@ -25,6 +25,14 @@
           "android": {
             "kotlinVersion": "1.9.25"
           }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#D4AF37",
+          "defaultChannel": "mercadousa-messages"
         }
       ]
     ],

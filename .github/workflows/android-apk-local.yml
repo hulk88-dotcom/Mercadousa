@@ -4,6 +4,9 @@ on:
   push:
     branches: [mercadousa-1.1.0]
     paths: ['.github/workflows/android-apk-local.yml']
+concurrency:
+  group: signed-android-release
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -12,6 +15,7 @@ jobs:
     timeout-minutes: 45
     env:
       CI: '1'
+      npm_config_audit: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,23 +43,36 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; elif [ -f yarn.lock ]; then yarn install --frozen-lockfile; else npm install; fi
           npx expo config --type public > /dev/null
+      - name: Run tests
+        run: npm test
+      - name: Configure optional Android push
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > google-services.json
+            jq -e '.client[].client_info.android_client_info.package_name | select(. == "com.tumarca.mercadousa")' google-services.json >/dev/null
+            echo "GOOGLE_SERVICES_JSON=./google-services.json" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Firebase configuration is absent. Android will use local foreground notifications."
+          fi
       - name: Validate JavaScript bundle
         run: npx expo export --platform android --output-dir "$RUNNER_TEMP/mercadousa-export"
       - name: Download previous signed APK
         run: |
           curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.1.6/MercadoUSA-1.1.6.apk" \
-            --output "$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.1.7/MercadoUSA-1.1.7.apk" \
+            --output "$RUNNER_TEMP/MercadoUSA-1.1.7.apk"
       - name: Build signed APK locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.7.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
       - name: Verify signing certificate and Android version
         run: |
           sdkmanager "build-tools;35.0.0"
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
-          original_apk="$RUNNER_TEMP/MercadoUSA-1.1.6.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.1.7.apk"
+          original_apk="$RUNNER_TEMP/MercadoUSA-1.1.7.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
           certificate() {
             local report digest
             report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
@@ -83,20 +100,20 @@ jobs:
           echo "$release_package"
           [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
           [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.1.7'"* ]]
+          [[ "$release_package" == *"versionName='1.1.8'"* ]]
           previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
           release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ "$previous_code" == 6 && "$release_code" == 7 ]]
+          [[ "$previous_code" == 7 && "$release_code" == 8 ]]
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.1.7-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.1.7.apk
+          name: MercadoUSA-1.1.8-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.1.8.apk
           if-no-files-found: error
       - name: Publish verified APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.1.7 "$RUNNER_TEMP/MercadoUSA-1.1.7.apk" \
+          gh release create v1.1.8 "$RUNNER_TEMP/MercadoUSA-1.1.8.apk" \
             --target "$GITHUB_SHA" \
-            --title "MercadoUSA 1.1.7" \
-            --notes "APK de Android firmada con el mismo certificado que la versión 1.1.6. Puedes instalarla sobre la versión anterior sin desinstalarla."
+            --title "MercadoUSA 1.1.8" \
+            --notes "APK de Android firmada con el mismo certificado que la versión 1.1.7. Puedes instalarla sobre la versión anterior sin desinstalarla."
