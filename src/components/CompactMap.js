@@ -32,6 +32,10 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
   const [selection, setSelection] = useState(null);
   const liveCamera = useRef(camera);
   const dragStart = useRef(camera);
+  const pinch = useRef(null);
+  const wasPinching = useRef(false);
+  const panOffset = useRef({x:0,y:0});
+  const distance = touches => Math.hypot(touches[0].pageX-touches[1].pageX,touches[0].pageY-touches[1].pageY);
   const dragHandler = useRef(onDrag);
   dragHandler.current = onDrag;
 
@@ -43,14 +47,29 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
   }
 
   const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 8 || Math.abs(gesture.dy) > 8,
-    onPanResponderGrant: () => {
+    onStartShouldSetPanResponderCapture: e => e.nativeEvent.touches.length >= 2,
+    onMoveShouldSetPanResponderCapture: (e, gesture) => e.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) > 8 || Math.abs(gesture.dy) > 8,
+    onPanResponderGrant: (e) => {
+      pinch.current = e.nativeEvent.touches.length>=2 ? {distance:Math.max(1,distance(e.nativeEvent.touches)),camera:liveCamera.current}:null;
+      wasPinching.current=!!pinch.current;
+      panOffset.current={x:0,y:0};
       dragStart.current = liveCamera.current;
       dragHandler.current(true);
     },
-    onPanResponderMove: (_, gesture) => {
+    onPanResponderMove: (e, gesture) => {
+      const touches=e.nativeEvent.touches;
+      if(touches.length>=2){
+        if(!pinch.current)pinch.current={distance:Math.max(1,distance(touches)),camera:liveCamera.current};
+        wasPinching.current=true;
+        const start=pinch.current.camera;
+        const zoom=clamp(start.zoom+Math.round(Math.log2(Math.max(1,distance(touches))/pinch.current.distance)),MIN_ZOOM,MAX_ZOOM);
+        const scale=2**(zoom-start.zoom);
+        if(zoom!==liveCamera.current.zoom)move({x:start.x*scale,y:start.y*scale,zoom});
+        return;
+      }
+      if(wasPinching.current){pinch.current=null;wasPinching.current=false;dragStart.current=liveCamera.current;panOffset.current={x:gesture.dx,y:gesture.dy};}
       const start = dragStart.current;
-      move({ ...start, x: start.x - gesture.dx, y: start.y - gesture.dy });
+      move({ ...start, x: start.x - gesture.dx+panOffset.current.x, y: start.y - gesture.dy+panOffset.current.y });
     },
     onPanResponderRelease: () => dragHandler.current(false),
     onPanResponderTerminate: () => dragHandler.current(false),
