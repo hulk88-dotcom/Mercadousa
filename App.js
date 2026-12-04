@@ -705,7 +705,8 @@ image_urls: imageUrls, ...coords
         <Text numberOfLines={1} adjustsFontSizeToFit style={styles.brand}>Mercado<Text style={{color: COLORS.green}}>USA</Text></Text>
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
-      <View style={{flexDirection:'row', alignItems:'center', gap:10}}>
+      <View style={{flexDirection:'row', alignItems:'center', gap:6}}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:27,color:COLORS.green}}>⚙</Text></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
 <Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
 {unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
@@ -865,6 +866,7 @@ image_urls: imageUrls, ...coords
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
+              ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
