@@ -780,8 +780,8 @@ image_urls: imageUrls, ...coords
               </SafeAreaView>
             </Modal>
             <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
-              <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:16,paddingTop:24,paddingBottom:24}}>
-                <View style={{flex:1,backgroundColor:'#202020',borderRadius:20,padding:14,minHeight:0,overflow:'hidden'}}>
+              <SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:12,paddingVertical:8}}>
+                <View style={{flex:1,backgroundColor:'#202020',borderRadius:20,padding:12,minHeight:0,overflow:'hidden'}}>
                   <Text style={{color:'#fff',fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
                   <View style={{flexDirection:'row',gap:8,marginBottom:12}}>
                     {[
@@ -794,7 +794,7 @@ image_urls: imageUrls, ...coords
                       <Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===group?'#111':'#fff'}}>{label}</Text>
                     </TouchableOpacity>)}
                   </View>
-                  <ScrollView key={avatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:32}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
+                  <ScrollView key={avatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
                     {avatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
                     {avatarGroup==='prayers' && <>
                       <AvatarChoices entries={prayerCards} onChoose={choosePreset} language={language}/>
@@ -807,11 +807,12 @@ image_urls: imageUrls, ...coords
                         <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
                       </TouchableOpacity>
                     </>}
-                  <TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
-                  <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:16,alignItems:'center'}}><Text style={{color:'#fff'}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
                   </ScrollView>
+                  <View style={{paddingTop:8,borderTopWidth:1,borderTopColor:COLORS.line}}><TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:10,alignItems:'center'}}><Text style={{color:'#fff'}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
+                  </View>
                 </View>
-              </View>
+              </SafeAreaView>
             </Modal>
             <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}</Text>
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
