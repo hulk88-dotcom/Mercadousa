@@ -85,7 +85,13 @@ test('conversation queries load the associated listing title and photos', async 
   const { conversationFields } = await import('../src/lib/releaseFeatures.mjs');
   assert.match(conversationFields, /listing:listings\(title,image_urls\)/);
   const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
-  assert.match(app, /<ProductPhoto uri=\{thread\.listing\.image_urls/);
+  assert.match(app, /<ChatListingCard thread=\{thread\} say=\{say\} onOpen=\{setSelected\}/);
+  const card = app.slice(app.indexOf('function ChatListingCard('), app.indexOf('function ConversationCard('));
+  assert.match(card, /const item=listing\|\|thread\.listing/);
+  assert.match(card, /<ProductPhoto uri=\{item\.image_urls\?\.\[0\]\|\|item\.image\}/);
+  assert.match(card, /\{item\.title\}/);
+  assert.match(card, /money\(item\.price\)/);
+  assert.match(card, /onOpen\(data\)/);
 });
 
 test('seller registration dates use the persisted timestamp in both languages', async () => {
