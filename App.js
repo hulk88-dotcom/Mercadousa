@@ -826,6 +826,9 @@ image_urls: imageUrls, ...coords
             </ScrollView>}
             {category!=='All'&&<TouchableOpacity onPress={()=>setCategory('All')} style={{alignSelf:'flex-start',paddingVertical:6}}><Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Quitar filtro de categoría','Clear category filter')} ×</Text></TouchableOpacity>}
           </>}
+          {tab==='home'&&<View style={{width:'100%',minHeight:64,marginTop:12,marginBottom:2,borderRadius:10,borderWidth:1,borderColor:'#62522b',backgroundColor:'#202020',alignItems:'center',justifyContent:'center',padding:8}} accessibilityLabel={say('Espacio reservado para publicidad','Reserved advertising space')}>
+            <Text style={{color:COLORS.muted,fontSize:10,letterSpacing:1,textAlign:'center'}}>{say('ESPACIO PUBLICITARIO','AD SPACE')}</Text>
+          </View>}
           <View style={styles.sectionRow}>
             <Text style={styles.sectionTitle}>{tab === 'favorites' ? t.savedItems : t.recentListings}</Text>
             <Text style={styles.count}>{visibleListings.length} {t.items}</Text>
@@ -834,7 +837,7 @@ image_urls: imageUrls, ...coords
             {visibleListings.map(item => <View key={item.id} style={styles.gridItem}><ListingCard item={item}/></View>)}
           </View>
           {visibleListings.length === 0 && <Text style={styles.empty}>{t.noResults}</Text>}
-          {/* Advertising is hidden until a real ad provider is configured. */}
+          {/* Reserved banner only; no ad requests until a provider is configured. */}
         </ScrollView>
       )}
       <View style={styles.tabBar}>
