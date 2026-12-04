@@ -854,9 +854,7 @@ image_urls: imageUrls, ...coords
               <Text style={styles.sectionTitle}>{t.description}</Text>
               <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
-              {selected.seller_id && <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setSellerId(selected.seller_id)}>
-                <Text style={styles.secondaryText}>{say('Ver perfil del vendedor','View seller profile')}</Text>
-              </TouchableOpacity>}
+              {selected.seller_id && <SellerSummary key={selected.seller_id} sellerId={selected.seller_id} say={say} onOpen={()=>setSellerId(selected.seller_id)}/>}
               {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
               {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say(`Destacar publicación · ${featuredPrice}`,`Boost listing · ${featuredPrice}`)}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
@@ -982,6 +980,27 @@ function AvatarArt({user,preset,size=72,square=false}){
  {landscape?<Image source={landscape.image} style={{width:size,height:size}}/>:p?<SvgXml xml={AVATAR_ART[p.id]} width={size} height={size}/>:user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:size,height:size}}/>:<Ionicons name="person" size={size*.5} color="#333"/>}
  </View>;
 }
+function SellerSummary({sellerId,say,onOpen}) {
+ const [profile,setProfile]=useState(null);
+ const [stats,setStats]=useState(null);
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{let active=true;setProfile(null);setStats(null);setFailed(false);
+ Promise.all([supabase.from('profiles').select('display_name,avatar_url,avatar_preset,city,state').eq('id',sellerId).maybeSingle(),supabase.rpc('mercadousa_seller_stats',{target_seller:sellerId}).single()]).then(([p,t])=>{if(active){setProfile(p.data);setStats(t.data);setFailed(!!(p.error||t.error));}}).catch(()=>{if(active)setFailed(true);});return()=>{active=false;};},[sellerId]);
+ const count=Number(stats?.review_count||0), average=Number(stats?.average_rating||0);
+ return <View style={{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:16,padding:16,marginVertical:12}}>
+ <Text style={styles.sectionTitle}>{say('Información del vendedor','Seller information')}</Text>
+ <View style={{flexDirection:'row',alignItems:'center',gap:12,marginVertical:10}}>
+ <AvatarArt user={{user_metadata:profile||{}}} size={64} square/>
+ <View style={{flex:1}}><Text style={styles.meetTitle}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text>
+ <Text style={{color:COLORS.green,fontSize:22}}>{'★'.repeat(Math.max(0,Math.min(5,Math.round(average))))}{'☆'.repeat(5-Math.max(0,Math.min(5,Math.round(average))))}</Text>
+ <Text style={styles.muted}>{stats?(count?average.toFixed(1)+' / 5 · '+count+' '+say('valoraciones','reviews'):say('Sin valoraciones','No reviews yet')):say('Valoraciones no disponibles','Reviews unavailable')}</Text>
+ <Text style={styles.muted}>{[profile?.city,profile?.state].filter(Boolean).join(', ')}</Text>
+ {stats&&<Text style={styles.bodyText}>{stats.follower_count} {say('seguidores','followers')}</Text>}</View></View>
+ {failed&&<Text style={styles.muted}>{say('No se pudo cargar toda la información','Could not load all information')}</Text>}
+ <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={onOpen}><Text style={styles.primaryText}>{say('Ver perfil del vendedor','View seller profile')}</Text></TouchableOpacity>
+ </View>;
+}
+
 function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
