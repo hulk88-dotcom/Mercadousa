@@ -54,6 +54,8 @@ function Marketplace() {
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
+  const [homeMap,setHomeMap]=useState(false);
+  const [allCategories,setAllCategories]=useState(false);
   const [favorites, setFavorites] = useState([]);
   const [listings, setListings] = useState(seedListings);
   const [selected, setSelected] = useState(null);
@@ -375,6 +377,7 @@ image_urls: imageUrls, ...coords
     setPhoto([]);
     setCreateOpen(false);
     setTab('home');
+    setCategory('All');setQuery('');setOrigin(null);setHomeMap(false);setAllCategories(false);
     setPublishNotice(editing?'edited':'published');
   }
 
@@ -566,7 +569,7 @@ image_urls: imageUrls, ...coords
           {profilePage==='location'&&<>
             <Text style={styles.sectionTitle}>{say('Mi ubicación','My location')}</Text>
             {locationControls}
-            <TouchableOpacity style={styles.primaryButton} accessibilityRole="button" onPress={()=>{setProfilePage(null);setTab('home');}}>
+            <TouchableOpacity style={styles.primaryButton} accessibilityRole="button" onPress={()=>{setProfilePage(null);setHomeMap(true);setTab('home');}}>
               <Text style={styles.primaryText}>{say('Ver mapa','View map')}</Text>
             </TouchableOpacity>
           </>}
@@ -589,12 +592,16 @@ image_urls: imageUrls, ...coords
               <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor="#9CA3AF" style={styles.searchInput}/>
               {query.length > 0 && <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={18} color={COLORS.muted}/></TouchableOpacity>}
             </View>
-            {locationControls}
-            <CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius}
-              listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/>
-            <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:12,marginVertical:14}}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}
+            <View style={{flexDirection:'row',gap:8,marginTop:10}}>
+              <TouchableOpacity style={[styles.categoryPill,{flex:1,alignItems:'center',padding:10}]} onPress={()=>{setHomeMap(v=>!v);setMapDragging(false);}}><Text style={styles.categoryText}>{homeMap?say('Ocultar mapa y distancia','Hide map and distance'):say('Mapa y distancia','Map and distance')}</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.categoryPill,{flex:1,alignItems:'center',padding:10}]} onPress={()=>setAllCategories(v=>!v)}><Text style={styles.categoryText}>{allCategories?say('Ocultar categorías','Hide categories'):say('Ver todas las categorías','All categories')}</Text></TouchableOpacity>
             </View>
+            {homeMap&&<>{locationControls}<CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius} listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/></>}
+            {allCategories?<View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:12,marginVertical:14}}>
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}
+            </View>:<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginVertical:8}}>{CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{marginRight:8,minHeight:44,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:16,color:category===c?"#121212":COLORS.green,marginBottom:2}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}
+            </ScrollView>}
+            {category!=='All'&&<TouchableOpacity onPress={()=>setCategory('All')} style={{alignSelf:'flex-start',paddingVertical:6}}><Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Quitar filtro de categoría','Clear category filter')} ×</Text></TouchableOpacity>}
           </>}
           <View style={styles.sectionRow}>
             <Text style={styles.sectionTitle}>{tab === 'favorites' ? t.savedItems : t.recentListings}</Text>
