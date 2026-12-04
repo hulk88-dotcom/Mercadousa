@@ -101,7 +101,7 @@ function Marketplace() {
   async function sendMessage(){if(!draft.trim()||!thread||!user||busy)return;setBusy(true);try{const {error}=await supabase.from('messages').insert({conversation_id:thread.id,sender_id:user.id,body:draft.trim()});if(error)throw error;setDraft('');await refreshMessages();}catch(e){Alert.alert('Error',e.message);}finally{setBusy(false);}}
   useEffect(()=>{if(tab==='messages'&&user)loadThreads();},[tab,user]);
   useEffect(()=>{setMessages([]);if(!thread)return;refreshMessages();const timer=setInterval(refreshMessages,4000);return()=>clearInterval(timer);},[thread]);
-  useEffect(()=>{setThread(null);setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
+  useEffect(()=>{setThread(null);setDraft('');setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
   function editListing(item){setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
@@ -442,7 +442,7 @@ image_urls: imageUrls, ...coords
   <View style={{flex:1,padding:16}}>
   <Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
-  <TouchableOpacity onPress={()=>setThread(null)}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
+  <TouchableOpacity onPress={()=>{setDraft('');setThread(null);}}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
   <ScrollView style={{flex:1}}>{messages.map(m=><View key={m.id} style={{padding:12,marginVertical:4,borderRadius:12,backgroundColor:m.sender_id===user.id?'#59491D':'#252525'}}><Text style={styles.bodyText}>{m.body}</Text></View>)}</ScrollView>
   <TextInput style={styles.fieldInput} value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/>
   <TouchableOpacity style={styles.primaryButton} onPress={sendMessage} disabled={busy}><Text style={styles.primaryText}>{say('Enviar','Send')}</Text></TouchableOpacity>
