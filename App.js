@@ -51,7 +51,7 @@ function AccountInfo({user,say,onSaved}){
  const fields=[['display_name','Nombre visible','Display name'],['full_name','Nombre completo','Full name'],['contact_phone','Número de celular','Mobile phone'],['city','Ciudad','City'],['state','Estado','State'],['zip','Código postal','ZIP code'],['bio','Acerca de mí','About me']];
  async function save(){
  if(busy)return;
- if(!form.display_name.trim())return Alert.alert(say('Nombre requerido','Name required'));
+
  if(form.contact_phone.trim()&&!/^\+?[\d\s().-]{7,22}$/.test(form.contact_phone.trim()))return Alert.alert(say('Revisa el número de celular','Check your mobile number'));
  if(form.zip.trim()&&!/^\d{5}$/.test(form.zip.trim()))return Alert.alert(say('Código postal inválido','Invalid ZIP code'));
  setBusy(true);
@@ -61,7 +61,7 @@ function AccountInfo({user,say,onSaved}){
  <View style={{alignItems:'center',padding:18}}><AvatarArt user={user} size={76}/><Text style={styles.profileName}>{form.display_name||say('Mi cuenta','My account')}</Text><Text style={styles.muted}>{say('Miembro de MercadoUSA','MercadoUSA member')}</Text></View>
  <Text style={styles.fieldLabel}>{say('Correo electrónico','Email address')}</Text><View style={[styles.fieldInput,{borderColor:COLORS.green}]}><Text style={{color:COLORS.navy}}>{user?.email||''}</Text></View>
  <Text style={styles.muted}>{say('Correo de acceso (solo lectura)','Sign-in email (read only)')}</Text>
- {fields.map(([key,es,en])=><Field key={key} goldOutline label={say(es,en)} value={form[key]} onChangeText={value=>setForm(prev=>({...prev,[key]:value}))} keyboardType={key==='contact_phone'?'phone-pad':key==='zip'?'number-pad':'default'} multiline={key==='bio'}/>)}
+ {fields.map(([key,es,en])=><Field key={key} goldOutline label={say(es+' (opcional)',en+' (optional)')} value={form[key]} onChangeText={value=>setForm(prev=>({...prev,[key]:value}))} keyboardType={key==='contact_phone'?'phone-pad':key==='zip'?'number-pad':'default'} multiline={key==='bio'}/>)}
  <Text style={[styles.muted,{marginTop:16}]}>{say('Tu correo y celular no se muestran en tus publicaciones. El celular es opcional y no está verificado.','Your email and mobile number are not displayed in your listings. Mobile number is optional and unverified.')}</Text>
  <TouchableOpacity disabled={busy} style={[styles.primaryButton,{opacity:busy ? 0.6 : 1}]} onPress={save}><Text style={styles.primaryText}>{busy?say('Guardando…','Saving…'):say('Guardar cambios','Save changes')}</Text></TouchableOpacity>
  </View>;
@@ -88,6 +88,36 @@ function Marketplace() {
   const [photoIndex,setPhotoIndex]=useState(null);
   useEffect(()=>{setPhotoIndex(null);},[selected?.id]);
   const [threads,setThreads]=useState([]);
+  const [noticeOpen,setNoticeOpen]=useState(false);
+  const [incoming,setIncoming]=useState([]);
+  const [seenNotices,setSeenNotices]=useState([]);
+  useEffect(()=>{
+    setIncoming([]);setSeenNotices([]);setNoticeOpen(false);
+    if(!user?.id)return;
+    let active=true,running=false;
+    const key='mercadousa.noticeSeen.'+user.id;
+    async function poll(){
+      if(running)return;running=true;
+      try{
+        const {data:convos,error}=await supabase.from('conversations').select('*').or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id);
+        if(error||!active)return;
+        const ids=(convos||[]).map(c=>c.id);
+        if(!ids.length)return;
+        const {data:rows,error:err}=await supabase.from('messages').select('*').in('conversation_id',ids).neq('sender_id',user.id).order('created_at',{ascending:false}).limit(100);
+        if(err||!active)return;
+        setIncoming((rows||[]).map(m=>({...m,conversation:convos.find(c=>c.id===m.conversation_id)})));
+      }finally{running=false;}
+    }
+    AsyncStorage.getItem(key).then(v=>{if(active&&v)setSeenNotices(JSON.parse(v));}).catch(()=>{});
+    poll().catch(()=>{});const timer=setInterval(()=>poll().catch(()=>{}),5000);
+    return()=>{active=false;clearInterval(timer);};
+  },[user?.id]);
+  const unreadNotices=incoming.filter(m=>!seenNotices.includes(m.id)).length;
+  function readNotice(m){
+    const next=[...new Set([...seenNotices,m.id])];
+    setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});
+    setNoticeOpen(false);setSelected(null);setTab('messages');setThread(m.conversation);
+  }
   const [thread,setThread]=useState(null);
   const [messages,setMessages]=useState([]);
   const [draft,setDraft]=useState('');
@@ -463,7 +493,11 @@ image_urls: imageUrls, ...coords
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={{flexDirection:'row', alignItems:'center', gap:10}}>
-        <TouchableOpacity style={styles.langPill} onPress={()=>changeLanguage(language==='es'?'en':'es')}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
+<Text style={{fontSize:24,color:COLORS.green}}>🔔</Text>
+{unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{Math.min(unreadNotices,99)}</Text></View>}
+</TouchableOpacity>
+<TouchableOpacity style={styles.langPill} onPress={()=>changeLanguage(language==='es'?'en':'es')}>
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel={t.profile} onPress={() => setTab('profile')}>
@@ -657,7 +691,15 @@ image_urls: imageUrls, ...coords
           </View>
         </View>
       </Modal>
-      <Modal visible={boostInfo&&!!selected} transparent animationType="fade" onRequestClose={()=>setBoostInfo(false)}>
+      <Modal visible={noticeOpen} transparent animationType="slide" onRequestClose={()=>setNoticeOpen(false)}>
+<View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:20}}>
+<ScrollView style={{maxHeight:'85%',backgroundColor:COLORS.white,borderRadius:20}} contentContainerStyle={{padding:18}}>
+<Text style={{color:COLORS.green,fontSize:22,fontWeight:'800'}}>{say('Notificaciones','Notifications')}</Text>
+{!incoming.length&&<Text style={styles.bodyText}>{say('No tienes mensajes nuevos','No new messages')}</Text>}
+{incoming.map(m=><TouchableOpacity key={m.id} onPress={()=>readNotice(m)} style={{padding:14,borderBottomWidth:1,borderColor:COLORS.line}}><Text style={{color:COLORS.green,fontWeight:seenNotices.includes(m.id)?'400':'800'}}>{say('Mensaje recibido','Message received')}</Text><Text numberOfLines={2} style={styles.bodyText}>{m.body}</Text></TouchableOpacity>)}
+<TouchableOpacity style={styles.primaryButton} onPress={()=>setNoticeOpen(false)}><Text style={styles.primaryText}>{say('Cerrar','Close')}</Text></TouchableOpacity>
+</ScrollView></View></Modal>
+<Modal visible={boostInfo&&!!selected} transparent animationType="fade" onRequestClose={()=>setBoostInfo(false)}>
 <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.8)',justifyContent:'center',padding:24}}>
 <View style={{backgroundColor:COLORS.white,borderColor:COLORS.green,borderWidth:1,borderRadius:22,padding:24}}>
 <Text style={{color:COLORS.green,fontSize:26,fontWeight:'900',textAlign:'center'}}>{say('Destaca tu producto','Boost your listing')}</Text>
