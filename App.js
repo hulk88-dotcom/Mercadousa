@@ -1,8 +1,12 @@
+import { openCheckout } from './src/lib/marketplacePayments';
+import { APP_THEME_GROUPS, themes } from './src/data/themes.mjs';
+import * as Location from 'expo-location';
+import { ChatMedia, ChatMediaTools, sendChatMedia } from './src/components/ChatMedia';
 import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions, useColorScheme } from 'react-native';
+import React, { useEffect, useMemo, useState, useRef, useContext } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, AppState, Alert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -10,7 +14,7 @@ const glyphs={'home-outline':'⌂','heart-outline':'♡','heart':'♥','person-o
 return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:size+5,textAlign:'center',fontWeight:'600'}}>{glyphs[name]||'•'}</Text>;
 }
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
-import { translations } from './src/i18n/translations';
+import { isPremiumLanguage, localize, messagesFor, premiumLanguages } from './src/i18n/premium';
 import CompactMap, { hasCoordinates } from './src/components/CompactMap';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
@@ -22,8 +26,9 @@ import { religiousImages } from './src/data/religiousImages';
 import { prayerArtwork, prayerCards } from './src/data/prayers.mjs';
 import { conversationFields, reviewPayload, sellerProfileFields, formatSellerRegistrationDate } from './src/lib/releaseFeatures.mjs';
 import { useMessageNotifications } from './src/lib/messageNotifications';
-const CATEGORIES = ['All', ...listingCategories];
-const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
+const CATEGORIES = ['All', ...listingCategories, 'Professional Services'];
+const AppThemeContext = React.createContext(null);
+const DEFAULT_COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
 
@@ -33,10 +38,10 @@ export default function App() {
     const timer=setTimeout(()=>setStarting(false),3000);
     return ()=>clearTimeout(timer);
   },[]);
-  return <SafeAreaProvider>{starting?<View style={{flex:1,backgroundColor:COLORS.bg,alignItems:'center',justifyContent:'center'}}>
+  return <SafeAreaProvider>{starting?<View style={{flex:1,backgroundColor:DEFAULT_COLORS.bg,alignItems:'center',justifyContent:'center'}}>
     <StatusBar style="light"/>
     <Image source={require('./a_square_app_icon_logo_with_rounded_corners_a_ric.png')} accessibilityLabel="MercadoUSA" resizeMode="contain" style={{width:180,height:180,borderRadius:24}}/>
-  </View>:<Marketplace />}</SafeAreaProvider>;
+  </View>:<ThemeProvider><Marketplace /></ThemeProvider>}</SafeAreaProvider>;
 }
 
 function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
@@ -64,6 +69,7 @@ function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
 
 
 function AccountInfo({user,say,onSaved}){
+  const { COLORS, styles } = useContext(AppThemeContext);
  const meta=user?.user_metadata||{};
  const [form,setForm]=useState({display_name:meta.display_name||'',full_name:meta.full_name||'',contact_phone:meta.contact_phone||'',city:meta.city||'',state:meta.state||'',zip:meta.zip||'',bio:meta.bio||''});
  const [busy,setBusy]=useState(false);
@@ -87,13 +93,39 @@ function AccountInfo({user,say,onSaved}){
 }
 
 function Marketplace() {
-  const [language, setLanguage] = useState('es');
-  useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
+  const { COLORS, styles } = useContext(AppThemeContext);
+  const [preferredLanguage, setLanguage] = useState('es');
+  useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'||isPremiumLanguage(value)))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
   function changeLanguage(next) {
     setLanguage(next);
     AsyncStorage.setItem('mercadousa.language', next).catch(()=>{});
   }
   const [user, setUser] = useState(null);
+  const [membership,setMembership]=useState(null);
+  const benefits=membership?.userId===user?.id?membership?.benefits:null;
+  const language=isPremiumLanguage(preferredLanguage)&&!benefits?.premium?'en':preferredLanguage;
+  const [languageQuery,setLanguageQuery]=useState('');
+  const photoLimit=benefits?.premium?25:11;
+  const [checkoutBusy,setCheckoutBusy]=useState(false);
+  useEffect(()=>{
+    if(!user?.id) return;
+    let active=true;
+    const refresh=async()=>{
+      const {data,error}=await supabase.rpc('marketplace_benefits');
+      if(active&&!error)setMembership({userId:user.id,benefits:data});
+    };
+    refresh().catch(()=>{});
+    const sub=AppState.addEventListener('change',state=>{if(state==='active')refresh().catch(()=>{});});
+    return ()=>{active=false;sub.remove();};
+  },[user?.id]);
+  async function checkout(selection) {
+    if(!user){setSelected(null);setAuthOpen(true);return;}
+    if(checkoutBusy)return;
+    setCheckoutBusy(true);
+    try { await openCheckout(selection); }
+    catch(error) { Alert.alert(say('Pago no disponible','Checkout unavailable'),error.message); }
+    finally { setCheckoutBusy(false); }
+  }
   const [chatLook,setChatLook]=useState(DEFAULT_CHAT_LOOK);
   const systemScheme=useColorScheme();
   const chatMode=chatLook.mode||'custom';
@@ -207,8 +239,28 @@ function Marketplace() {
   const [mapDragging,setMapDragging]=useState(false);
   const [listingZip,setListingZip]=useState('');
   const [listingLocationOpen,setListingLocationOpen]=useState(false);
+  const [automaticLocation,setAutomaticLocation]=useState(null);
+  const locationRequest=useRef(0);
+  const [locatingListing,setLocatingListing]=useState(false);
+  async function detectListingLocation() {
+    if (locatingListing) return;
+    const request=++locationRequest.current;
+    setLocatingListing(true);
+    try {
+      if (!(await Location.requestForegroundPermissionsAsync()).granted) return;
+      const {coords} = await Location.getCurrentPositionAsync({accuracy: Location.Accuracy.Balanced});
+      const [place] = await Location.reverseGeocodeAsync(coords);
+      if (request!==locationRequest.current || !place?.city || !place?.region) return;
+      setAutomaticLocation({
+        city: place.city, state: place.region,
+        latitude: Number(coords.latitude.toFixed(2)), longitude: Number(coords.longitude.toFixed(2)),
+      });
+    } catch { if(request===locationRequest.current)setListingLocationOpen(true); }
+    finally { if(request===locationRequest.current)setLocatingListing(false); }
+  }
   const [busy,setBusy]=useState(false);
-  const say=(es,en)=>language==='es'?es:en;
+  const categoryName=category=>localize(language,categoryLabel(category,language));
+  const say=(es,en)=>language==='es'?es:localize(language,en);
   async function locate(code){
     if(!/^\d{5}$/.test(code)) throw new Error(say('Código postal inválido','Invalid ZIP code'));
     const response=await fetch('https://api.zippopotam.us/us/'+code);
@@ -309,7 +361,7 @@ function Marketplace() {
     });
   },[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
-  function editListing(item){setListingLocationOpen(false);setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+  function editListing(item){++locationRequest.current;setLocatingListing(false);setAutomaticLocation(null);setListingLocationOpen(false);setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
@@ -367,7 +419,7 @@ const [newPassword, setNewPassword] = useState('');
   });return()=>subscription.remove();},[profilePage,tab,thread]);
 
   const [profileName,setProfileName]=useState('');
-  const t = translations[language];
+  const t = useMemo(()=>messagesFor(language),[language]);
   const [avatarOpen,setAvatarOpen]=useState(false);
   const [avatarPreview,setAvatarPreview]=useState(false);
   const avatarWindow=useWindowDimensions();
@@ -439,13 +491,13 @@ const [newPassword, setNewPassword] = useState('');
         allowsEditing: false,
         quality: 0.6,
         allowsMultipleSelection: true,
-        selectionLimit: Math.max(1,11-photo.length),
+        selectionLimit: Math.max(1,photoLimit-photo.length),
         base64: true,
       });
       if (result.canceled) return;
       const assets = result.assets || [];
       if (!assets.length || assets.some(a=>!a.uri||!a.base64)) throw new Error(say('No se recibió la imagen','No image received'));
-      setPhoto(prev=>[...prev,...assets].slice(0,11));
+      setPhoto(prev=>[...prev,...assets].slice(0,photoLimit));
     } catch (e) {
       Alert.alert(say('No se pudo abrir la foto','Could not open photo'), e.message);
     }
@@ -598,7 +650,18 @@ const [newPassword, setNewPassword] = useState('');
   }
   }
 
+  const publishingListing=useRef(false);
+  const [publishing,setPublishing]=useState(false);
   async function publishListing() {
+    if(publishingListing.current)return;
+    publishingListing.current=true;
+    setPublishing(true);
+    try { await saveListing(); }
+    catch(error) { Alert.alert(t.error,error.message); }
+    finally { publishingListing.current=false;setPublishing(false); }
+  }
+
+  async function saveListing() {
         const { data, error: sessionError } =
       await supabase.auth.getUser();
 
@@ -617,8 +680,8 @@ const [newPassword, setNewPassword] = useState('');
       return Alert.alert(t.missingFields, t.requiredFields);
     }
     let imageUrls=[];
-    let coords={},city=form.city.trim(),state=form.state.trim(); if(listingZip){try{const point=await locate(listingZip.trim());coords={latitude:Number(point.latitude.toFixed(2)),longitude:Number(point.longitude.toFixed(2))};city=point.city;state=point.state;}catch(e){setListingLocationOpen(true);return Alert.alert(t.error,e.message);}} if(!city||!state){setListingLocationOpen(true);return Alert.alert(say('Selecciona tu ubicación','Choose your location'),say('Introduce tu código postal una vez.','Enter your ZIP code once.'));}
-    if(listingZip)AsyncStorage.setItem('mercadousa.listingZip.'+data.user.id,listingZip.trim()).catch(()=>{});
+    let coords={},city=form.city.trim(),state=form.state.trim(); if(automaticLocation){const {latitude,longitude}=automaticLocation;coords={latitude,longitude};city=automaticLocation.city;state=automaticLocation.state;} else if(listingZip){try{const point=await locate(listingZip.trim());coords={latitude:Number(point.latitude.toFixed(2)),longitude:Number(point.longitude.toFixed(2))};city=point.city;state=point.state;}catch(e){setListingLocationOpen(true);return Alert.alert(t.error,e.message);}} if(!city||!state){setListingLocationOpen(true);return Alert.alert(say('Selecciona tu ubicación','Choose your location'),say('Introduce tu código postal una vez.','Enter your ZIP code once.'));}
+    if(listingZip&&!automaticLocation)AsyncStorage.setItem('mercadousa.listingZip.'+data.user.id,listingZip.trim()).catch(()=>{});
     try {
       for (const [i,asset] of photo.entries()) {
         if(asset.remote){imageUrls.push(asset.uri);continue;}
@@ -665,18 +728,21 @@ image_urls: imageUrls, ...coords
     ]);
   }
 
-  function openCreateListing() {
+  function openCreateListing(initialCategory = 'Other') {
     if (!user) {
       setAuthOpen(true);
       return;
     }
     setEditing(null);
+    ++locationRequest.current;setLocatingListing(false);
+    setAutomaticLocation(null);
     setListingLocationOpen(false);
     setListingZip(origin?.zip||zip||user?.user_metadata?.zip||'');
     AsyncStorage.getItem('mercadousa.listingZip.'+user.id).then(v=>{if(v&&!origin?.zip&&!zip&&!user?.user_metadata?.zip)setListingZip(current=>current||v);}).catch(()=>{});
-    setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'});
+    setForm({title:'',price:'',description:'',city:'',state:'',category:typeof initialCategory==='string'?initialCategory:'Other'});
     setPhoto([]);
     setCreateOpen(true);
+    if (!origin?.zip && !zip && !user?.user_metadata?.zip) detectListingLocation();
   }
 
   const locationControls = (
@@ -722,7 +788,7 @@ image_urls: imageUrls, ...coords
 <Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
 {unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
 </TouchableOpacity>
-<TouchableOpacity style={styles.langPill} onPress={()=>changeLanguage(language==='es'?'en':'es')}>
+<TouchableOpacity style={styles.langPill} onPress={()=>{if(benefits?.premium){setTab('profile');setProfilePage('settings');}else changeLanguage(language==='es'?'en':'es');}}>
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel={t.profile} onPress={() => setTab('profile')}>
@@ -763,9 +829,13 @@ image_urls: imageUrls, ...coords
   {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4,flex:1}}>
     <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={42} square/>
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:chatInk,fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:chatMuted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
-  </TouchableOpacity>}<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Opciones de conversación','Conversation options')} onPress={()=>Alert.alert(say('Conversación','Conversation'),'', [{text:say('Ver perfil','View profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Cerrar','Close'),style:'cancel'}])} style={{padding:10}}><Text style={{color:chatInk,fontSize:25,fontWeight:'700'}}>⋯</Text></TouchableOpacity></View>
+  </TouchableOpacity>}<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Opciones de conversación','Conversation options')} onPress={()=>Alert.alert(say('Conversación','Conversation'),'', [{text:say('Ver perfil','View profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Valorar perfil','Review profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Cerrar','Close'),style:'cancel'}])} style={{padding:10}}><Text style={{color:chatInk,fontSize:25,fontWeight:'700'}}>⋯</Text></TouchableOpacity></View>
   {thread.listing && !chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
-  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}><ChatPattern index={chatAppearance.pattern}/><ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const date=m.created_at?new Date(m.created_at).toLocaleDateString(language==='es'?'es-US':'en-US',{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,backgroundColor:own?chatAppearance.sent:chatAppearance.received}}><Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
+  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}><ChatPattern index={chatAppearance.pattern}/><ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const date=m.created_at?new Date(m.created_at).toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,backgroundColor:own?chatAppearance.sent:chatAppearance.received}}>{m.media_path ? <ChatMedia message={m} say={say} color={own?chatAppearance.sentText:chatAppearance.color}/> : <Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>}{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
+  <ChatMediaTools key={thread.id+':'+user.id} say={say} accent={COLORS.green} disabled={busy} send={async (uri,kind,encoded)=>{
+    await sendChatMedia(thread.id,user.id,uri,kind,encoded);
+    if(currentThreadId.current===thread.id&&currentUserId.current===user.id) await refreshMessages();
+  }}/>
   {salesEmojiOpen&&<View style={{backgroundColor:lightChat?'#E5E7EB':'#202020',borderRadius:12,padding:8,maxHeight:180}}><Text style={{color:COLORS.green,fontWeight:'700',padding:4}}>{say('Emoticonos de ventas','Sales emojis')}</Text><ScrollView nestedScrollEnabled><View style={{flexDirection:'row',flexWrap:'wrap'}}>{['💰','🤝','🏷️','🛒','💵','✅','📍','🔒','🔥','⏰','📦','⭐','👍','🙏','💲','👑'].map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={e} onPress={()=>setDraft(v=>v+e)} style={{width:'25%',alignItems:'center',padding:8}}><Text style={{fontSize:26}}>{e}</Text></TouchableOpacity>)}</View></ScrollView></View>}
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderTopWidth:1,borderTopColor:lightChat?'#0002':'#fff2'}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><SvgXml width={27} height={27} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9h.01M15 9h.01"/></svg>'}/></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:16,borderRadius:22,marginBottom:0,maxHeight:90,paddingVertical:9,backgroundColor:lightChat?'#FFFFFF':'#292929',color:chatInk}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={chatMuted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
@@ -786,7 +856,7 @@ image_urls: imageUrls, ...coords
               <SafeAreaView style={{flex:1,backgroundColor:'#000'}}>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setAvatarPreview(false)} style={{alignSelf:'flex-end',padding:18}}><Text style={{color:'#fff',fontSize:32}}>×</Text></TouchableOpacity>
                 <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
-                  <AvatarArt user={user} square language={language} size={Math.max(96,Math.min(avatarWindow.width-24,avatarWindow.height-120))}/>
+                  <AvatarArt user={user} square contain language={language} size={Math.max(96,Math.min(avatarWindow.width-24,avatarWindow.height-120))}/>
                 </View>
               </SafeAreaView>
             </Modal>
@@ -828,7 +898,7 @@ image_urls: imageUrls, ...coords
             <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}</Text>
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
             {user && <TouchableOpacity style={styles.secondaryButton} onPress={() => setSellerId(user.id)}><Text style={styles.secondaryText}>{say('Ver mi perfil público','View my public profile')}</Text></TouchableOpacity>}
-            <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? (language==='es'?'Cerrar sesión':'Sign out') : t.signInRegister}</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? say('Cerrar sesión','Sign out') : t.signInRegister}</Text></TouchableOpacity>
           </View>
           {user&&<View style={styles.profileBox}><Text style={styles.sectionTitle}>{say('Completa tu perfil','Complete your profile')}</Text><Text style={styles.bodyText}>{[user.email_confirmed_at,user.user_metadata?.display_name,user.user_metadata?.avatar_url||user.user_metadata?.avatar_preset].filter(Boolean).length}/3</Text></View>}
           {[
@@ -873,7 +943,7 @@ image_urls: imageUrls, ...coords
                 <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={backProfilePage}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
-          {profilePage==='premium'&&<PremiumPreview key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook}/>}
+          {profilePage==='premium'&&<PremiumSettings key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
@@ -884,7 +954,7 @@ image_urls: imageUrls, ...coords
               ['⚒',say('Publicación de servicios','Services posting'),say('Servicios profesionales · $4.99/mes','Professional services · $4.99/month'),()=>openSettingsChild('services')],
               ['+',say('Herramientas de venta','Selling tools'),say('Publica un producto','Post an item'),()=>{setProfilePage(null);openCreateListing();}],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
-              ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
+              ['◎',say('Idioma','Language'),language==='es'?'Español':premiumLanguages.find(([code])=>code===language)?.[1]||'English',()=>openSettingsChild('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
               ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>openSettingsChild('safety')],
@@ -899,22 +969,14 @@ image_urls: imageUrls, ...coords
             <Text style={styles.bodyText}>{say('Encuentra clientes locales para tus trabajos.','Find local customers for your work.')}</Text>
             <Text style={{color:COLORS.green,fontSize:30,fontWeight:'800'}}>$4.99 <Text style={{fontSize:15}}>{say('/ mes','/ month')}</Text></Text>
             {[['Mecánica','Auto repair'],['Construcción y pintura','Construction and painting'],['Electricidad y plomería','Electrical and plumbing'],['Jardinería y limpieza','Landscaping and cleaning'],['Soldadura y mudanzas','Welding and moving']].map(([es,en])=><Text key={en} style={styles.bodyText}>✓ {say(es,en)}</Text>)}
-            <Text style={styles.muted}>{say('Próximamente: perfil profesional, fotos de trabajos, valoraciones y mensajes. Suscripción independiente de Premium.','Coming soon: professional profile, work photos, reviews and messages. Separate from Premium.')}</Text>
-            <View style={[styles.primaryButton,{opacity:.55}]}><Text style={styles.primaryText}>{say('Suscripción próximamente','Subscription coming soon')}</Text></View>
-            <Text style={styles.muted}>{say('No se realizarán cobros. La publicación de productos sigue siendo gratuita.','No charges will be made. Product listings remain free.')}</Text>
+            {benefits?.professional ? <TouchableOpacity style={styles.primaryButton} onPress={()=>openCreateListing('Professional Services')}><Text style={styles.primaryText}>{say('Publicar servicio','Publish service')}</Text></TouchableOpacity> :
+              <TouchableOpacity style={styles.primaryButton} disabled={checkoutBusy} onPress={()=>checkout({plan:'professional'})}><Text style={styles.primaryText}>{say('Suscribirme a Servicios Profesionales','Subscribe to Professional Services')}</Text></TouchableOpacity>}
           </View>}
           {profilePage==='payments'&&<>
             <Text style={styles.sectionTitle}>{say('Pedidos y pagos','Orders and payments')}</Text>
-            <Text style={styles.bodyText}>{say('Las compraventas se realizan en persona. Los pagos digitales de Premium todavía no están disponibles.','Marketplace transactions take place in person. Premium digital payments are not available yet.')}</Text>
-            {[
-              ['▤',say('Métodos de pago','Payment methods'),say('Próximamente','Coming soon'),null],
-              ['♛',say('Mi suscripción','My subscription'),say('Ver planes Premium','View Premium plans'),()=>openSettingsChild('premium')],
-              ['▧',say('Historial de pagos','Payment history'),say('Próximamente','Coming soon'),null],
-              ['▣',say('Mis compras','My orders'),say('Próximamente','Coming soon'),null],
-              ['✓',say('Mis ventas','My sales'),say('Productos vendidos','Sold items'),()=>user?openSettingsChild('sold'):setAuthOpen(true)],
-              ['↻',say('Restaurar compras','Restore purchases'),say('Próximamente','Coming soon'),null],
-              ['?',say('Ayuda con pagos','Payment support'),say('Información sobre pagos','Payment information'),()=>Alert.alert(say('Ayuda con pagos','Payment support'),say('Las suscripciones aún no están activas. No se realizarán cobros desde este menú.','Subscriptions are not active yet. No charges will be made from this menu.'))]
-            ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" disabled={!action} style={[styles.profileMenuRow,{opacity:action?1:.65}]} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>{action?'›':'·'}</Text></TouchableOpacity>)}
+            <TouchableOpacity style={styles.secondaryButton} onPress={()=>openSettingsChild('premium')}><Text style={styles.secondaryText}>{say('Mi suscripción','My subscription')}</Text></TouchableOpacity>
+            {user ? <MarketplaceOrders key={user.id} user={user} say={say}/> :
+              <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{say('Inicia sesión','Sign in')}</Text></TouchableOpacity>}
           </>}
           {profilePage==='notifications'&&<>
             <Text style={styles.sectionTitle}>{say('Notificaciones','Notifications')}</Text>
@@ -939,13 +1001,15 @@ image_urls: imageUrls, ...coords
           </>}
           {profilePage==='settings' &&<>
             <Text style={styles.sectionTitle}>{say('Idioma','Language')}</Text>
-            {[['es','Español'],['en','English']].map(([code,label])=>(
+            <TextInput accessibilityLabel={say('Buscar idioma','Search language')} value={languageQuery} onChangeText={setLanguageQuery} placeholder={say('Buscar idioma','Search language')} placeholderTextColor={COLORS.muted} style={styles.fieldInput}/>
+            {[['es','Español'],['en','English'],...(benefits?.premium?premiumLanguages:[])].filter(([code,label])=>(code+' '+label).toLocaleLowerCase().includes(languageQuery.trim().toLocaleLowerCase())).map(([code,label])=>(
               <TouchableOpacity key={code} style={styles.profileMenuRow} accessibilityRole="radio"
                 accessibilityState={{checked:language===code}} onPress={()=>changeLanguage(code)}>
                 <Text style={styles.profileMenuIcon}>{language===code?'◉':'○'}</Text>
                 <Text style={styles.profileMenuLabel}>{label}</Text>
               </TouchableOpacity>
             ))}
+            {!benefits?.premium&&<TouchableOpacity style={styles.secondaryButton} onPress={()=>openSettingsChild('premium')}><Text style={styles.secondaryText}>{say('Idiomas Premium','Premium languages')}</Text></TouchableOpacity>}
           </>}
           {user&&(profilePage==='active'||profilePage==='sold')&&<OwnListings key={user.id+':'+profilePage} user={user} status={profilePage} say={say} onSelect={item=>{setProfilePage(null);setSelected(item);}}/>}
           {profilePage==='location'&&<>
@@ -981,8 +1045,8 @@ image_urls: imageUrls, ...coords
             </View>
 
             {allCategories?<View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:12,marginVertical:14}}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}
-            </View>:<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginVertical:8}}>{CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{marginRight:8,minHeight:44,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:16,color:category===c?"#121212":COLORS.green,marginBottom:2}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryName(c)}</Text></TouchableOpacity>)}
+            </View>:<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginVertical:8}}>{CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{marginRight:8,minHeight:44,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:16,color:category===c?"#121212":COLORS.green,marginBottom:2}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryName(c)}</Text></TouchableOpacity>)}
             </ScrollView>}
             {category!=='All'&&<TouchableOpacity onPress={()=>setCategory('All')} style={{alignSelf:'flex-start',paddingVertical:6}}><Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Quitar filtro de categoría','Clear category filter')} ×</Text></TouchableOpacity>}
           </>}
@@ -1061,8 +1125,10 @@ image_urls: imageUrls, ...coords
               {selected.seller_id&&user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
               <Text style={styles.sectionTitle}>{t.description}</Text>
               <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
-              <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
+              <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{say('Entrega en persona','In-person pickup')}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
               {selected.seller_id && <SellerSummary key={selected.seller_id} sellerId={selected.seller_id} say={say} onOpen={()=>setSellerId(selected.seller_id)}/>}
+              {selected.seller_id && user?.id !== selected.seller_id && Number(selected.price)>=0.50 && selected.category!=='Professional Services' && selected.status==='active' &&
+                <TouchableOpacity style={styles.primaryButton} disabled={checkoutBusy} onPress={()=>checkout({listingId:selected.id})}><Text style={styles.primaryText}>{say('Comprar','Buy')}</Text></TouchableOpacity>}
               {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
               {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say(`Destacar publicación · ${featuredPrice}`,`Boost listing · ${featuredPrice}`)}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
@@ -1081,20 +1147,21 @@ image_urls: imageUrls, ...coords
               <View style={{marginVertical:16}}>
                 <Text style={[styles.fieldLabel,{fontSize:18,marginBottom:12}]}>{say('Fotos de tu producto','Product photos')}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:12,paddingRight:12,paddingVertical:4}}>
-                  {photo.length<11&&<TouchableOpacity accessibilityRole="button" onPress={pickImage} style={{width:108,height:116,borderRadius:16,borderWidth:2,borderColor:COLORS.green,backgroundColor:'#292310',alignItems:'center',justifyContent:'center',padding:8}}><Text style={{color:COLORS.green,fontSize:32}}>＋</Text><Text style={{color:COLORS.green,fontWeight:'800',textAlign:'center'}}>{say('Agregar fotos','Add photos')}</Text></TouchableOpacity>}
-                  {Array.from({length:11},(_,i)=>{const p=photo[i];return <View key={i} style={{width:108,height:116,borderRadius:16,borderWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.white,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{p?<><Image source={{uri:p.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/><TouchableOpacity accessibilityLabel={say('Eliminar foto','Remove photo')} onPress={()=>setPhoto(prev=>prev.filter((_,j)=>j!==i))} style={{position:'absolute',right:5,top:5,backgroundColor:'#121212',padding:8,borderRadius:16}}><Text style={{color:'#fff'}}>×</Text></TouchableOpacity>{i===0&&<View style={{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'#121212dd',padding:5}}><Text style={{color:COLORS.green,textAlign:'center',fontSize:12}}>{say('Portada','Cover')}</Text></View>}</>:<><Ionicons name="image-outline" size={28} color={COLORS.muted}/><Text style={{color:COLORS.muted,fontSize:12,marginTop:6}}>{say('Foto','Photo')} {i+1}</Text></>}</View>})}
+                  {photo.length<photoLimit&&<TouchableOpacity accessibilityRole="button" onPress={pickImage} style={{width:108,height:116,borderRadius:16,borderWidth:2,borderColor:COLORS.green,backgroundColor:'#292310',alignItems:'center',justifyContent:'center',padding:8}}><Text style={{color:COLORS.green,fontSize:32}}>＋</Text><Text style={{color:COLORS.green,fontWeight:'800',textAlign:'center'}}>{say('Agregar fotos','Add photos')}</Text></TouchableOpacity>}
+                  {Array.from({length:Math.max(photoLimit,photo.length)},(_,i)=>{const p=photo[i];return <View key={i} style={{width:108,height:116,borderRadius:16,borderWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.white,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{p?<><Image source={{uri:p.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/><TouchableOpacity accessibilityLabel={say('Eliminar foto','Remove photo')} onPress={()=>setPhoto(prev=>prev.filter((_,j)=>j!==i))} style={{position:'absolute',right:5,top:5,backgroundColor:'#121212',padding:8,borderRadius:16}}><Text style={{color:'#fff'}}>×</Text></TouchableOpacity>{i===0&&<View style={{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'#121212dd',padding:5}}><Text style={{color:COLORS.green,textAlign:'center',fontSize:12}}>{say('Portada','Cover')}</Text></View>}</>:<><Ionicons name="image-outline" size={28} color={COLORS.muted}/><Text style={{color:COLORS.muted,fontSize:12,marginTop:6}}>{say('Foto','Photo')} {i+1}</Text></>}</View>})}
                 </ScrollView>
-                <Text style={[styles.muted,{marginTop:10}]}>{photo.length}/11 {say('fotografías','photos')} · {say('Desliza para ver todas','Swipe to see all')}</Text>
+                <Text style={[styles.muted,{marginTop:10}]}>{photo.length}/{photoLimit} {say('fotografías','photos')} · {say('Desliza para ver todas','Swipe to see all')}</Text>
               </View>
               <Field goldOutline label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
               {form.category !== 'Free Items' && <Field goldOutline label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>}
               <Field goldOutline label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
-              <TouchableOpacity accessibilityRole="button" onPress={()=>setListingLocationOpen(v=>!v)} style={{borderWidth:1,borderColor:COLORS.line,borderRadius:12,padding:14,marginVertical:8}}><Text style={{color:COLORS.green,fontWeight:'700'}}>⌖ {say('Ubicación de venta','Selling location')} ›</Text><Text style={styles.muted}>{listingZip?'ZIP '+listingZip:[form.city,form.state].filter(Boolean).join(', ')||say('Selecciona tu código postal','Choose your ZIP code')}</Text></TouchableOpacity>
-              {listingLocationOpen&&<Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={v=>setListingZip(v.replace(/\D/g,'').slice(0,5))} placeholder="ZIP" keyboardType="number-pad"/>}
+              <TouchableOpacity accessibilityRole="button" onPress={()=>setListingLocationOpen(v=>!v)} style={{borderWidth:1,borderColor:COLORS.line,borderRadius:12,padding:14,marginVertical:8}}><Text style={{color:COLORS.green,fontWeight:'700'}}>⌖ {say('Ubicación de venta','Selling location')} ›</Text><Text style={styles.muted}>{automaticLocation ? automaticLocation.city+', '+automaticLocation.state : listingZip?'ZIP '+listingZip:[form.city,form.state].filter(Boolean).join(', ')||say('Selecciona tu código postal','Choose your ZIP code')}</Text></TouchableOpacity>
+              {listingLocationOpen&&<TouchableOpacity disabled={locatingListing} onPress={detectListingLocation} style={styles.secondaryButton}><Text style={styles.secondaryText}>{locatingListing?say('Buscando…','Locating…'):say('Usar mi ubicación','Use my location')}</Text></TouchableOpacity>}
+              {listingLocationOpen&&<Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={v=>{++locationRequest.current;setLocatingListing(false);setAutomaticLocation(null);setListingZip(v.replace(/\D/g,'').slice(0,5));}} placeholder="ZIP" keyboardType="number-pad"/>}
               <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
-              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{listingCategories.map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}</View>
+              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{[...listingCategories,...(benefits?.professional||form.category==='Professional Services'?['Professional Services']:[])].map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{categoryName(c)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
-            <View style={{flexShrink:0,paddingHorizontal:20,paddingBottom:12,paddingTop:8,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
+            <View style={{flexShrink:0,paddingHorizontal:20,paddingBottom:12,paddingTop:8,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} disabled={publishing||locatingListing} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
           </View>
         </SafeAreaView></SafeAreaProvider>
       </Modal>
@@ -1104,7 +1171,7 @@ image_urls: imageUrls, ...coords
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:8}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setExpandedMap(false)} style={{padding:10}}><Text style={{color:COLORS.green,fontSize:26}}>×</Text></TouchableOpacity><Text style={styles.sectionTitle}>{say('Ubicación','Location')}</Text><View style={{width:40}}/></View>
       <View style={{flexDirection:'row',gap:8,alignItems:'center',marginBottom:10}}><TextInput value={mapZipDraft} onChangeText={v=>setMapZipDraft(v.replace(/\D/g,'').slice(0,5))} keyboardType="number-pad" placeholder={say('Código postal de EE. UU.','US ZIP code')} placeholderTextColor={COLORS.muted} style={[styles.fieldInput,{flex:1,marginBottom:0}]}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{try{const point=await locate(mapZipDraft);setMapOriginDraft({...point,zip:mapZipDraft});Keyboard.dismiss();}catch(e){Alert.alert(t.error,e.message);}}}><Text style={styles.primaryText}>{say('Buscar','Search')}</Text></TouchableOpacity></View>
       {mapOriginDraft&&<Text style={[styles.muted,{marginBottom:6}]}>{[mapOriginDraft.city,mapOriginDraft.state,mapOriginDraft.zip].filter(Boolean).join(' · ')}</Text>}
-      <CompactMap expanded key={(mapOriginDraft?.zip||'usa')+':'+(mapSuggested?25:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1)))} origin={mapOriginDraft} radius={mapSuggested?25:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))} listings={[]} onSelect={()=>{}} onDrag={()=>{}} say={say}/>
+      <CompactMap expanded key={mapOriginDraft?.zip||'usa'} origin={mapOriginDraft} radius={mapSuggested?25:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))} listings={listings.filter(item=>hasCoordinates(item)&&(!mapOriginDraft||miles(mapOriginDraft,item)<=(mapSuggested?25:Number(mapRadiusDraft)||1)))} onSelect={item=>{setExpandedMap(false);setSelected(item);}} onDrag={()=>{}} say={say}/>
       <View style={{gap:8,paddingTop:10}}>
       {[[true,say('Radio local recomendado','Suggested local radius'),say('Buscar dentro de 25 millas','Search within 25 miles')],[false,say('Radio personalizado','Custom local radius'),say('Elige de 1 a 100 millas','Choose from 1 to 100 miles')]].map(([value,label,desc])=><TouchableOpacity key={String(value)} accessibilityRole="radio" accessibilityState={{checked:mapSuggested===value}} onPress={()=>setMapSuggested(value)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:5}}><View style={{flex:1}}><Text style={{color:COLORS.navy,fontWeight:'700',fontSize:16}}>{label}</Text><Text style={styles.muted}>{desc}</Text></View><Text style={{color:COLORS.green,fontSize:24}}>{mapSuggested===value?'◉':'○'}</Text></TouchableOpacity>)}
       {!mapSuggested&&<><View accessible accessibilityRole="adjustable" accessibilityLabel={say('Millas','Miles')} accessibilityValue={{min:1,max:100,now:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))}} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>setMapRadiusDraft(v=>String(Math.max(1,Math.min(100,(Number(v)||1)+(e.nativeEvent.actionName==='increment'?1:-1)))))} onLayout={e=>setMapTrackWidth(e.nativeEvent.layout.width)} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={e=>setMapRadiusDraft(String(Math.max(1,Math.min(100,Math.round(1+99*e.nativeEvent.locationX/mapTrackWidth)))))} onResponderMove={e=>setMapRadiusDraft(String(Math.max(1,Math.min(100,Math.round(1+99*e.nativeEvent.locationX/mapTrackWidth)))))} style={{height:36,justifyContent:'center'}}><View pointerEvents="none" style={{height:5,backgroundColor:COLORS.line,borderRadius:3}}><View style={{width:((Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))-1)/99*100)+'%',height:5,backgroundColor:COLORS.green}}/></View><View pointerEvents="none" style={{position:'absolute',left:Math.max(0,(mapTrackWidth-22)*(Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))-1)/99),width:22,height:22,borderRadius:11,backgroundColor:COLORS.green}}/></View><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={styles.muted}>1 mi</Text><Text style={styles.muted}>100 mi</Text></View><TextInput value={mapRadiusDraft} onChangeText={v=>setMapRadiusDraft(v.replace(/\D/g,'').slice(0,3))} keyboardType="number-pad" placeholder={say('Millas','Miles')} placeholderTextColor={COLORS.muted} style={[styles.fieldInput,{marginBottom:0}]}/></>}
@@ -1196,6 +1263,7 @@ const AVATAR_ART={"jesus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0
 Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">El Señor es</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">mi pastor,</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada me falta.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 23,1</text></svg>","phil413":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Todo lo puedo</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en aquel que</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">me fortalece.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Filipenses 4,13</text></svg>","john146":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Yo soy el camino,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">la verdad</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">y la vida.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Juan 14,6</text></svg>","ps912":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Dios mío,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en quien</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">confío.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 91,2</text></svg>","luke137":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Para Dios</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada es</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">imposible.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Lucas 1,37</text></svg>"});
 
 function AvatarChoices({entries,onChoose,language,compact=false,selected}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
   const {width}=useWindowDimensions();
   const tile=Math.max(40,Math.floor((width-92)/4));
   return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
@@ -1203,14 +1271,15 @@ function AvatarChoices({entries,onChoose,language,compact=false,selected}) {
       const label=entry[language];
       return <TouchableOpacity key={entry.id} accessibilityRole="button" accessibilityLabel={label}
         onPress={()=>onChoose(entry.id)} accessibilityState={{selected:selected===entry.id}} style={{width:compact?'24%':'48%',alignItems:'center',padding:compact?2:8,marginBottom:12}}>
-        <View style={{borderWidth:2,borderColor:selected===entry.id?COLORS.green:"transparent",borderRadius:10,padding:2}}><AvatarArt preset={entry.id} language={language} size={compact?tile:96} square/></View>
+        <View style={{borderWidth:2,borderColor:selected===entry.id?COLORS.green:"transparent",borderRadius:10,padding:2}}><AvatarArt preset={entry.id} language={language} size={compact?tile:96} square contain/></View>
         <Text numberOfLines={compact?2:undefined} style={{color:'#fff',textAlign:'center',marginTop:6,fontSize:compact?11:14}}>{label}</Text>
       </TouchableOpacity>;
     })}
   </View>;
 }
 
-function AvatarArt({user,preset,size=72,square=false,language}) {
+function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
   const id=preset||user?.user_metadata?.avatar_preset;
   const image=religiousImages.find(entry=>entry.id===id)?.image
     ?? landscapePresets.find(entry=>entry.id===id)?.image;
@@ -1222,16 +1291,18 @@ function AvatarArt({user,preset,size=72,square=false,language}) {
   return <View style={{...dimensions,borderRadius:square?5:size/2,backgroundColor:'#eee',borderWidth:1,
     borderColor:square?COLORS.green:'#888',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
     {xml ? <SvgXml xml={xml} width={size} height={size}/> :
-      source ? <Image source={source} style={dimensions}/> :
+      source ? <Image source={source} resizeMode={contain?'contain':'cover'} style={dimensions}/> :
       <Ionicons name="person" size={size*.5} color="#333"/>}
   </View>;
 }
 function SellerRegistrationDate({profile, say}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
   const date = formatSellerRegistrationDate(profile?.created_at, say('es-US', 'en-US'));
   return date ? <Text style={styles.muted}>{say(`Miembro desde ${date}`, `Member since ${date}`)}</Text> : null;
 }
 
 function SellerSummary({sellerId,say,onOpen}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
  const [profile,setProfile]=useState(null);
  const [stats,setStats]=useState(null);
  const [failed,setFailed]=useState(false);
@@ -1254,6 +1325,8 @@ function SellerSummary({sellerId,say,onOpen}) {
 }
 
 function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn }) {
+  const [showPhoto,setShowPhoto]=useState(false);
+  const { COLORS, styles } = useContext(AppThemeContext);
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -1319,7 +1392,15 @@ function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn 
       {error ? <TouchableOpacity onPress={() => { setError(''); setRevision(value => value + 1); }}><Text style={styles.bodyText}>{error} · {say('Reintentar', 'Retry')}</Text></TouchableOpacity> : !info ?
         <Text style={styles.bodyText}>{say('Cargando…', 'Loading…')}</Text> : <>
         <View style={styles.profileBox}>
-          <AvatarArt language={say('es','en')} user={privateAccount||{ user_metadata: profile }} square size={88} />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ampliar fotografía','Enlarge photo')} onPress={()=>setShowPhoto(true)}>
+            <AvatarArt language={say('es','en')} user={privateAccount||{ user_metadata: profile }} square size={88} />
+          </TouchableOpacity>
+          <Modal visible={showPhoto} onRequestClose={()=>setShowPhoto(false)}>
+            <SafeAreaView style={{flex:1,backgroundColor:'#000',alignItems:'center',justifyContent:'center'}}>
+              <TouchableOpacity onPress={()=>setShowPhoto(false)} style={{padding:16}}><Text style={{color:'#fff'}}>{say('Cerrar','Close')}</Text></TouchableOpacity>
+              <AvatarArt language={say('es','en')} user={privateAccount||{user_metadata:profile}} square contain size={Math.min(360,require('react-native').Dimensions.get('window').width-20)}/>
+            </SafeAreaView>
+          </Modal>
           <Text style={styles.profileName}>{profile?.display_name || say('Miembro de MercadoUSA', 'MercadoUSA member')}</Text>
           {[profile?.city, profile?.state].some(Boolean) && <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>}
           <SellerRegistrationDate profile={profile} say={say} />
@@ -1371,13 +1452,15 @@ function ChatPattern({index,preview=false}){
  const p=CHAT_PATTERNS[index];if(!p)return null;if(p.length>4)return <AbstractChatPattern p={p}/>;
  return <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFillObject,{backgroundColor:p[3],overflow:'hidden',flexDirection:'row',flexWrap:'wrap',alignContent:'flex-start'}]}>{Array.from({length:preview?12:240},(_,i)=><View key={i} style={{width:preview?'33.33%':'20%',height:preview?24:68,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:preview?15:25,opacity:.18,transform:[{rotate:'-18deg'}]}}>{p[0]}</Text></View>)}</View>;
 }
-const DEFAULT_CHAT_LOOK={pattern:null,mode:'auto',size:18,color:'#FFFFFF',square:false,background:'#121212',sent:COLORS.green,received:'#292929',sentText:'#111111',family:undefined,padding:13};
-const APP_THEME_GROUPS=[["Clásico","Classic","#151515","#D4AF37","#FFFFFF",["Negro y dorado|Black and gold"]],["Estados Unidos","United States","#14284A","#C43C46","#FFFFFF",["Bandera americana|American flag","Nueva York|New York","Ruta 66|Route 66","Texas western|Texas western","California dorada|Golden California","Montañas Rocosas|Rocky Mountains","Libertad|Liberty"]],["México","Mexico","#006341","#CE1126","#FFFFFF",["México tricolor|Mexican tricolor","México charro|Mexican charro","Virgen de Guadalupe|Our Lady of Guadalupe","Azteca mexicano|Mexican Aztec","Talavera|Talavera","Oaxaca artesanal|Oaxaca textiles","México nocturno|Mexico at night","Mariachi|Mariachi","Cempasúchil|Marigold","Paisaje agavero|Agave landscape"]],["Guatemala","Guatemala","#236D9E","#FFFFFF","#FFFFFF",["Quetzal|Quetzal","Textiles mayas|Maya textiles"]],["El Salvador","El Salvador","#123F85","#FFFFFF","#FFFFFF",["Azul y blanco|Blue and white","Volcanes|Volcanoes"]],["Honduras","Honduras","#146B92","#FFFFFF","#FFFFFF",["Cinco estrellas|Five stars","Copán|Copan"]],["Nicaragua","Nicaragua","#164D9A","#FFFFFF","#FFFFFF",["Lagos|Lakes","Azul nacional|National blue"]],["Costa Rica","Costa Rica","#173D78","#D33A49","#FFFFFF",["Pura vida|Pura vida","Bosque tropical|Rainforest"]],["Panamá","Panama","#193F80","#D43C43","#FFFFFF",["Estrellas|Stars","Canal|Canal"]],["Colombia","Colombia","#173D78","#F6C744","#FFFFFF",["Tricolor|Tricolor","Café|Coffee","Cartagena|Cartagena"]],["Venezuela","Venezuela","#173D78","#F6C744","#FFFFFF",["Tricolor|Tricolor","Salto Ángel|Angel Falls"]],["Ecuador","Ecuador","#214B72","#F6C744","#FFFFFF",["Andes|Andes","Galápagos|Galapagos"]],["Perú","Peru","#8F2530","#F7E8CD","#FFFFFF",["Rojo y blanco|Red and white","Inca|Inca"]],["Bolivia","Bolivia","#24583D","#E7B93E","#FFFFFF",["Altiplano|Altiplano"]],["Chile","Chile","#173D78","#D33A49","#FFFFFF",["Estrella austral|Southern star"]],["Argentina","Argentina","#245B80","#F2D48A","#FFFFFF",["Sol de Mayo|May sun","Patagonia|Patagonia"]],["Brasil","Brazil","#17613C","#F5D64C","#FFFFFF",["Verde y oro|Green and gold","Amazonía|Amazon"]],["República Dominicana","Dominican Republic","#173D78","#D33A49","#FFFFFF",["Tricolor|Tricolor","Caribe|Caribbean"]],["Cuba","Cuba","#173D78","#D33A49","#FFFFFF",["Habana|Havana"]],["Puerto Rico","Puerto Rico","#173D78","#D33A49","#FFFFFF",["Borinquen|Borinquen"]],["Uruguay","Uruguay","#245B80","#F2D48A","#FFFFFF",["Sol oriental|Uruguayan sun"]]];
+const DEFAULT_CHAT_LOOK={pattern:null,mode:'auto',size:18,color:'#FFFFFF',square:false,background:'#121212',sent:DEFAULT_COLORS.green,received:'#292929',sentText:'#111111',family:undefined,padding:13};
 function ThemeCatalog({say}){
+  const { COLORS, styles } = useContext(AppThemeContext);
+ const {themeId, chooseTheme}=useContext(AppThemeContext);
  const [query,setQuery]=useState('');const [country,setCountry]=useState('');
- return <View style={{gap:10}}><Text style={styles.sectionTitle}>{say('50 temas de la aplicación','50 app themes')}</Text><TextInput value={query} onChangeText={setQuery} placeholder={say('Buscar tema o país','Search theme or country')} placeholderTextColor={COLORS.muted} style={{color:COLORS.navy,borderColor:COLORS.line,borderWidth:1,borderRadius:10,padding:12}}/><ScrollView horizontal showsHorizontalScrollIndicator={false}>{[['',say('Todos','All')],...APP_THEME_GROUPS.map(g=>[g[0],say(g[0],g[1])])].map(([id,label])=><TouchableOpacity key={id} onPress={()=>setCountry(id)} style={{padding:10,marginRight:6,borderWidth:1,borderRadius:8,borderColor:country===id?COLORS.green:COLORS.line}}><Text style={{color:COLORS.navy}}>{label}</Text></TouchableOpacity>)}</ScrollView>{APP_THEME_GROUPS.filter(g=>!country||country===g[0]).map(([es,en,bg,accent,fg,names])=>{const matches=names.filter(n=>(es+' '+en+' '+n).toLowerCase().includes(query.trim().toLowerCase()));return matches.length>0?<View key={es} style={{gap:8}}><Text style={styles.sectionTitle}>{say(es,en)}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{matches.map(n=>{const [a,b]=n.split('|');return <View key={n} style={{width:'47%',backgroundColor:bg,borderColor:accent,borderWidth:1,borderRadius:10,padding:10,gap:8}}><View style={{height:6,backgroundColor:accent,borderRadius:4}}/><Text style={{color:fg,fontWeight:'bold'}}>MercadoUSA</Text><Text style={{color:fg}}>{say(a,b)}</Text><Text style={{color:fg,fontSize:11}}>{say('Vista previa','Preview')}</Text></View>})}</View></View>:null;})}</View>;
+ return <View style={{gap:10}}><Text style={styles.sectionTitle}>{say('50 temas de la aplicación','50 app themes')}</Text><TextInput value={query} onChangeText={setQuery} placeholder={say('Buscar tema o país','Search theme or country')} placeholderTextColor={COLORS.muted} style={{color:COLORS.navy,borderColor:COLORS.line,borderWidth:1,borderRadius:10,padding:12}}/><ScrollView horizontal showsHorizontalScrollIndicator={false}>{[['',say('Todos','All')],...APP_THEME_GROUPS.map(g=>[g[0],say(g[0],g[1])])].map(([id,label])=><TouchableOpacity key={id} onPress={()=>setCountry(id)} style={{padding:10,marginRight:6,borderWidth:1,borderRadius:8,borderColor:country===id?COLORS.green:COLORS.line}}><Text style={{color:COLORS.navy}}>{label}</Text></TouchableOpacity>)}</ScrollView>{APP_THEME_GROUPS.filter(g=>!country||country===g[0]).map(([es,en,bg,accent,fg,names])=>{const matches=names.filter(n=>(es+' '+en+' '+n).toLowerCase().includes(query.trim().toLowerCase()));return matches.length>0?<View key={es} style={{gap:8}}><Text style={styles.sectionTitle}>{say(es,en)}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{matches.map(n=>{const [a,b]=n.split('|');return <TouchableOpacity accessibilityRole="button" accessibilityState={{selected:themeId===en+':'+n}} onPress={()=>chooseTheme(en+':'+n)} key={n} style={{width:'47%',backgroundColor:bg,borderColor:accent,borderWidth:1,borderRadius:10,padding:10,gap:8}}><View style={{height:6,backgroundColor:accent,borderRadius:4}}/><Text style={{color:fg,fontWeight:'bold'}}>MercadoUSA</Text><Text style={{color:fg}}>{say(a,b)}</Text><Text style={{color:fg,fontSize:11}}>{themeId===en+':'+n?say('Aplicado','Applied'):say('Aplicar','Apply')}</Text></TouchableOpacity>})}</View></View>:null;})}</View>;
 }
-function PremiumPreview({say,saved,onSave}){
+function PremiumSettings({say,saved,onSave,benefits,checkout,busy}){
+  const { COLORS, styles } = useContext(AppThemeContext);
  const [extra,setExtra]=useState(saved);
  const [saving,setSaving]=useState(false);
  const palette=['#D4AF37','#FFFFFF','#FF7777','#75BFFF','#77E2A2','#D6A0FF','#111111','#F6A55C','#FFB9D9','#292929','#242037','#17302A','#382323'];
@@ -1388,11 +1471,15 @@ function PremiumPreview({say,saved,onSave}){
  const [color,setColor]=useState(saved.color);
  const [square,setSquare]=useState(saved.square);
  const [background,setBackground]=useState(saved.background);
- const features=[['50 idiomas adicionales (próximamente)','50 additional languages (coming soon)'],['25 fotografías por publicación','25 photos per listing'],['Temas y fondos exclusivos','Exclusive themes and backgrounds'],['Insignia y portada de perfil','Profile badge and cover'],['Estadísticas de ventas','Sales statistics'],['Respuestas rápidas','Quick replies'],['Modo vacaciones','Vacation mode'],['Sin publicidad','Ad-free browsing']];
  return <View style={{gap:12}}><Text style={[styles.sectionTitle,{color:COLORS.green}]}>♛ MercadoUSA Premium</Text>
- <Text style={styles.bodyText}>{say('Prueba gratuita de personalización. Las suscripciones aún no están disponibles.','Free customization test. Subscriptions are not available yet.')}</Text>
- <View style={{flexDirection:'row',gap:8}}>{[false,true].map(a=><TouchableOpacity key={String(a)} accessibilityRole="radio" accessibilityState={{checked:annual===a}} onPress={()=>setAnnual(a)} style={{flex:1,padding:14,borderWidth:2,borderColor:annual===a?COLORS.green:COLORS.line,borderRadius:12}}><Text style={{color:COLORS.navy,fontWeight:'800',fontSize:22}}>{a?'$9.99':'$2.99'}</Text><Text style={styles.muted}>{a?say('Por año · Ahorra 72%','Per year · Save 72%'):say('Por mes','Per month')}</Text></TouchableOpacity>)}</View>
- <TouchableOpacity accessibilityRole="button" onPress={()=>Alert.alert(say('Temas de la aplicación','App themes'),say('Los temas completos están en preparación.','Full app themes are in development.'))} style={{borderWidth:1,borderColor:COLORS.green,borderRadius:12,padding:14}}><Text style={[styles.sectionTitle,{color:COLORS.green}]}>{say('Temas de la aplicación','App themes')} ›</Text><Text style={styles.muted}>{say('Vista previa · Próximamente','Preview · Coming soon')}</Text></TouchableOpacity>
+ <Text style={styles.bodyText}>{say('50 idiomas adicionales y hasta 25 fotos por publicación','50 additional languages and up to 25 photos per listing')}</Text>
+ {benefits?.premium ? <>
+ <Text style={styles.muted}>{benefits.owner?say('Premium permanente · propietario verificado','Lifetime Premium · verified owner'):say('Premium activo','Premium active')}</Text>
+ {!benefits.owner&&<TouchableOpacity style={styles.secondaryButton} onPress={()=>checkout({portal:true})}><Text style={styles.secondaryText}>{say('Administrar suscripción','Manage subscription')}</Text></TouchableOpacity>}
+ </> : <>
+ <View style={{flexDirection:'row',gap:8}}>{[false,true].map(a=><TouchableOpacity key={String(a)} accessibilityRole="radio" accessibilityState={{checked:annual===a}} onPress={()=>setAnnual(a)} style={{flex:1,padding:14,borderWidth:2,borderColor:annual===a?COLORS.green:COLORS.line,borderRadius:12}}><Text style={{color:COLORS.navy,fontWeight:'800',fontSize:22}}>{a?'$9.99':'$2.99'}</Text><Text style={styles.muted}>{a?say('Por año','Per year'):say('Por mes','Per month')}</Text></TouchableOpacity>)}</View>
+ <TouchableOpacity disabled={busy} style={styles.primaryButton} onPress={()=>checkout({plan:annual?'annual':'monthly'})}><Text style={styles.primaryText}>{say('Suscribirme','Subscribe')}</Text></TouchableOpacity>
+ </>}
  <ThemeCatalog say={say}/>
  <Text style={styles.sectionTitle}>{say('Apariencia de conversaciones','Chat appearance')}</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['auto','Automático','Automatic'],['light','Claro','Light'],['dark','Oscuro','Dark'],['custom','Personalizado','Custom']].map(([mode,es,en])=><TouchableOpacity key={mode} onPress={()=>setExtra(v=>({...v,mode}))} style={{padding:10,borderWidth:1,borderRadius:8,borderColor:extra.mode===mode?COLORS.green:COLORS.line}}><Text style={{color:COLORS.navy}}>{say(es,en)}</Text></TouchableOpacity>)}</View>
@@ -1420,6 +1507,7 @@ function PremiumPreview({say,saved,onSave}){
 }
 
 function ChatListingCard({thread,say,onOpen}){
+  const { COLORS, styles } = useContext(AppThemeContext);
  const [listing,setListing]=useState(null);
  const [loading,setLoading]=useState(false);
  useEffect(()=>{let active=true;setListing(null);supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle().then(({data,error})=>{if(active&&!error)setListing(data);}).catch(()=>{});return()=>{active=false;};},[thread.listing_id]);
@@ -1432,6 +1520,7 @@ function ChatListingCard({thread,say,onOpen}){
 }
 
 function ConversationCard({conversation,userId,say,onOpen,unread=0}){
+  const { COLORS, styles } = useContext(AppThemeContext);
  const peerId=conversation.buyer_id===userId?conversation.seller_id:conversation.seller_id===userId?conversation.buyer_id:null;
  const [profile,setProfile]=useState(null);
  const [latest,setLatest]=useState(null);
@@ -1448,6 +1537,7 @@ function ConversationCard({conversation,userId,say,onOpen,unread=0}){
  </TouchableOpacity>;
 }
 function OwnListings({user,status,say,onSelect}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
   const [rows,setRows]=useState(null);
   const [error,setError]=useState('');
   const [attempt,setAttempt]=useState(0);
@@ -1480,15 +1570,18 @@ function OwnListings({user,status,say,onSelect}) {
     <Text style={{color:COLORS.muted,fontSize:24}}>›</Text>
   </TouchableOpacity>)}</View>;
 }
-function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
+function ProductPhoto({uri,style,resizeMode='cover',label}) {
+  const { COLORS, styles } = useContext(AppThemeContext); const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
 function Tab({icon,label,active,onPress}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;
 }
 function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry,goldOutline,editable}) {
+  const { COLORS, styles } = useContext(AppThemeContext);
   return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} editable={editable} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,goldOutline&&{borderColor:COLORS.green,borderWidth:1.5},multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = COLORS => StyleSheet.create({
   safe:{flex:1,backgroundColor:COLORS.bg}, header:{paddingHorizontal:18,paddingTop:8,paddingBottom:13,backgroundColor:COLORS.white,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:COLORS.line},
   brand:{fontSize:23,fontWeight:'900',letterSpacing:-1,color:COLORS.navy},tagline:{fontSize:11,color:COLORS.muted,marginTop:1},langPill:{borderWidth:1,borderColor:COLORS.line,borderRadius:20,paddingHorizontal:11,paddingVertical:6},langText:{fontWeight:'800',fontSize:11,color:COLORS.navy},avatar:{width:36,height:36,borderRadius:5,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},
   page:{padding:16,paddingBottom:26},heroTitle:{fontSize:25,fontWeight:'900',color:COLORS.navy,marginTop:6},heroSub:{fontSize:13,color:COLORS.muted,marginTop:5,marginBottom:15},searchBox:{height:48,borderRadius:13,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',paddingHorizontal:13,gap:9},searchInput:{flex:1,fontSize:14,color:COLORS.navy},
@@ -1510,3 +1603,53 @@ const styles = StyleSheet.create({
   clearLocation:{padding:8,minHeight:44,justifyContent:'center'},
   modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#181818'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:'#121212',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
 });
+
+function ThemeProvider({children}) {
+  const [themeId, setThemeId] = useState(null);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('mercadousa.theme').then(id => { if (active) setThemeId(current => current ?? id); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const colors = themes.find(theme => theme.id === themeId)?.colors || DEFAULT_COLORS;
+  const context = useMemo(() => ({
+    themeId,
+    COLORS: colors,
+    styles: createStyles(colors),
+    chooseTheme(id) {
+      setThemeId(id);
+      AsyncStorage.setItem('mercadousa.theme', id).catch(() => {});
+    },
+  }), [colors, themeId]);
+  return <AppThemeContext.Provider value={context}>{children}</AppThemeContext.Provider>;
+}
+
+function MarketplaceOrders({user,say}) {
+  const {styles}=useContext(AppThemeContext);
+  const [orders,setOrders]=useState(null);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    const refresh=async()=>{
+      const result=await supabase.from('marketplace_orders')
+        .select('id,listing_id,buyer_id,seller_id,title,amount_cents,status,created_at')
+        .order('created_at',{ascending:false});
+      if(!active)return;
+      setError(result.error?.message||'');
+      if(!result.error)setOrders(result.data);
+    };
+    refresh();
+    const subscription=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
+    return ()=>{active=false;subscription.remove();};
+  },[user.id]);
+  if(error)return <Text style={styles.muted}>{error}</Text>;
+  if(!orders)return <Text style={styles.muted}>{say('Cargando…','Loading…')}</Text>;
+  if(!orders.length)return <Text style={styles.muted}>{say('Sin pedidos','No orders yet')}</Text>;
+  const labels={pending:say('Pendiente de pago','Awaiting payment'),paid:say('Pagado','Paid'),
+    expired:say('Vencido','Expired'),refunded:say('Reembolsado','Refunded')};
+  return orders.map(order=><View key={order.id} style={styles.profileBox}>
+    <Text style={styles.sectionTitle}>{order.title}</Text>
+    <Text style={styles.bodyText}>{(order.amount_cents/100).toFixed(2)} USD · {labels[order.status]}</Text>
+    <Text style={styles.muted}>{order.buyer_id===user.id?say('Compra','Purchase'):say('Venta','Sale')}</Text>
+  </View>);
+}

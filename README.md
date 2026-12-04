@@ -80,3 +80,62 @@ en Node.js 22.
   no crea pagos.
 - **Fotografías.** El carrusel de Inicio incluye diez imágenes de Wikimedia
   Commons. Cada imagen muestra su autor, origen y licencia al abrirla.
+
+## MercadoUSA 1.3.0
+
+La actualización sale de `mercadousa-1.2.0`. Android conserva
+`com.tumarca.mercadousa` y el proyecto EAS existente. El flujo
+`android-apk-local.yml` comprueba el certificado contra las APK 1.1.8 y 1.2.2,
+y comprueba que la nueva APK lleve el código 13. La migración añade tablas,
+políticas y columnas a la base existente. Las conversaciones anteriores siguen
+usando el mismo campo de texto.
+
+### Activación de pagos
+
+En Stripe, configura un precio recurrente en USD para cada plan y guarda el ID
+en Supabase Secrets con el nombre correspondiente. Aplica primero la migración
+incluida y despliega la Edge Function `marketplace-payments`.
+
+| Plan | Precio | Secreto |
+| --- | --- | --- |
+| Premium mensual | USD 2.99 | `STRIPE_PREMIUM_MONTHLY_PRICE` |
+| Premium anual | USD 9.99 | `STRIPE_PREMIUM_ANNUAL_PRICE` |
+| Profesional mensual | USD 4.99 | `STRIPE_PROFESSIONAL_PRICE` |
+
+Configura `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y una página HTTPS en
+`STRIPE_RETURN_URL`. Activa Stripe Customer Portal para que los clientes puedan
+administrar o cancelar sus suscripciones. Apunta el webhook a
+`/functions/v1/marketplace-payments` en el proyecto Supabase y suscríbelo a
+`customer.subscription.created`, `customer.subscription.updated`,
+`customer.subscription.deleted`, `checkout.session.completed`,
+`checkout.session.expired` y `charge.refunded`. Las compras de productos
+requieren Stripe Connect. Registra la cuenta Connect verificada de cada
+vendedor en `marketplace_seller_payments` desde el servidor. Si una
+reserva quedó pendiente sin sesión por un fallo de Stripe, comprueba primero
+en Stripe que no exista un Checkout abierto o cobrado antes de liberarla.
+
+Verifica una compra, una renovación, una cancelación y un reembolso en Stripe
+Test Mode con dos cuentas de prueba antes de activar las claves reales. Esta
+integración usa Stripe Checkout para la APK distribuida directamente. Una
+publicación en Google Play requiere revisar la política de facturación
+aplicable a las suscripciones digitales.
+
+### Premium permanente del propietario
+
+Un administrador de Supabase debe confirmar la identidad y el UUID del
+propietario en Authentication. Desde SQL Editor, usa el UUID confirmado en la
+siguiente consulta. Solo puede existir un registro con el identificador
+`verified-owner`. Los clientes autenticados tienen permiso de lectura sobre
+sus propios beneficios.
+
+```sql
+insert into public.marketplace_memberships (source_id, user_id, benefit)
+select 'verified-owner', id, 'premium' from auth.users
+where id = '<UUID verificado>'::uuid and email_confirmed_at is not null;
+```
+
+### Traducciones
+
+Los 50 paquetes Premium se incluyen en la APK y se pueden seleccionar en
+Ajustes. Son traducciones automáticas del catálogo de interfaz. El contenido
+que escriben los usuarios se muestra en su idioma original.

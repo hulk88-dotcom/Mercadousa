@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 12', () => {
+test('Android keeps the existing package ID and advances to versionCode 13', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.2.2');
+  assert.equal(expo.version, '1.3.0');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 12);
+  assert.equal(expo.android.versionCode, 13);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -126,4 +126,23 @@ test('religious gallery bundles 20 distinct illustrations and ten bilingual pray
     assert.notEqual(prayerArtwork(card, 'es'), prayerArtwork(card, 'en'));
     assert.match(prayerArtwork(card, 'en'), /viewBox="0 0 100 100"/);
   }
+});
+
+test('the 50 themes have distinct identifiers and palettes, starting with USA and Mexico', async () => {
+  const { themes } = await import('../src/data/themes.mjs');
+  assert.equal(themes.length, 50);
+  assert.equal(new Set(themes.map(theme => theme.id)).size, 50);
+  assert.equal(new Set(themes.map(theme => JSON.stringify(theme.colors))).size, 50);
+  assert.deepEqual([...new Set(themes.map(theme => theme.countryEn))].slice(0, 2), ['United States', 'Mexico']);
+});
+
+test('Premium bundles 50 language packs with aligned interface strings', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../src/i18n/premium.json', import.meta.url)));
+  assert.equal(Object.keys(catalog.languages).length, 50);
+  assert.equal(new Set(catalog.strings).size, catalog.strings.length);
+  for (const pack of Object.values(catalog.languages)) {
+    assert.equal(pack.length, catalog.strings.length);
+    assert.ok(pack.every(text => typeof text === 'string' && text.trim()));
+  }
+  assert.equal(catalog.languages.fr[catalog.strings.indexOf('Language')], 'Langue');
 });

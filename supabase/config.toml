@@ -1,0 +1,4 @@
+project_id = "itglmzknizotwwmqiyyn"
+
+[functions.marketplace-payments]
+verify_jwt = false

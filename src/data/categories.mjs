@@ -33,6 +33,7 @@ export const categoryLabels = {
 export const listingCategories = Object.keys(categoryLabels);
 
 export function categoryLabel(category, language) {
+  if (category === 'Professional Services') return language === 'es' ? 'Servicios profesionales' : 'Professional services';
   if (category === 'All') return language === 'es' ? 'Todos' : 'All';
   return categoryLabels[category]?.[language === 'es' ? 0 : 1] ?? category;
 }
