@@ -827,7 +827,7 @@ image_urls: imageUrls, ...coords
           {[
             [say('Mis ventas','My sales'),[
               ['▧',say('Mis anuncios','My listings'),say('Administra tus publicaciones','Manage your listings'),()=>user?setProfilePage('active'):setAuthOpen(true)],
-              ['+',say('Herramientas de venta','Selling tools'),say('Publica un producto','Post an item'),openCreateListing],
+              
               ['✓',say('Historial de ventas','Sales history'),say('Productos vendidos','Sold items'),()=>user?setProfilePage('sold'):setAuthOpen(true)],
               ['☏',say('Conversaciones','Conversations'),say('Contacta con compradores','Contact buyers'),()=>user?setTab('messages'):setAuthOpen(true)]
             ]],
@@ -875,6 +875,7 @@ image_urls: imageUrls, ...coords
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
               ['▤',say('Pedidos y pagos','Orders and payments'),say('Suscripciones y recibos','Subscriptions and receipts'),()=>openSettingsChild('payments')],
               ['⚒',say('Publicación de servicios','Services posting'),say('Servicios profesionales · $4.99/mes','Professional services · $4.99/month'),()=>openSettingsChild('services')],
+              ['+',say('Herramientas de venta','Selling tools'),say('Publica un producto','Post an item'),()=>{setProfilePage(null);openCreateListing();}],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
