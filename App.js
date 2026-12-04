@@ -477,6 +477,11 @@ const [newPassword, setNewPassword] = useState('');
   if (!isSupabaseConfigured) return;
 
   async function handleRecovery(url) {
+    if(typeof url==='string'&&url.startsWith('mercadousa://listing/')){
+      const id=url.slice('mercadousa://listing/'.length);
+      if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))return;
+      try{const {data,error}=await supabase.from('listings').select('*').eq('id',id).eq('status','active').maybeSingle();if(error||!data)throw Error('Listing unavailable');setTab('home');setSelected(data);}catch{Alert.alert('MercadoUSA','Publicación no disponible / Listing unavailable');}return;
+    }
     if (!url || !url.startsWith('mercadousa://reset-password')) return;
 
     const params = new URLSearchParams(
@@ -715,10 +720,12 @@ image_urls: imageUrls, ...coords
     </View>
   );
 
+  const shareListing=async item=>{try{const link='mercadousa://listing/'+encodeURIComponent(item.id);const photo=item.image_urls?.[0]||item.image;await Share.share({message:[item.title,Number(item.price)===0?say('GRATIS','FREE'):money(item.price),[item.city,item.state].filter(Boolean).join(', '),'MercadoUSA',link,typeof photo==='string'&&/^https:\/\//i.test(photo)?photo:''].filter(Boolean).join('\n')});}catch(e){Alert.alert(t.error,e.message);}};
   const ListingCard = ({ item }) => (
     <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} activeOpacity={0.9}>
       <View>
         <ProductPhoto uri={item.image_urls?.[0] || item.image} style={styles.productImage} label={say("Sin fotografía","No photo")} />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.heart,{right:45}]} onPress={()=>shareListing(item)}><Text style={{color:COLORS.green,fontSize:23,fontWeight:'800'}}>↗</Text></TouchableOpacity>
         <TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
           <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
         </TouchableOpacity>
@@ -1006,7 +1013,7 @@ image_urls: imageUrls, ...coords
               <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
               <View style={{flexDirection:'row',gap:12,marginVertical:12}}>
               <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>toggleFavorite(selected.id)}><Text style={styles.secondaryText}>{favorites.includes(selected.id)?'♥':'♡'} {say('Guardar','Save')}</Text></TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>Share.share({message:selected.title+' · '+(Number(selected.price)===0?say('GRATIS','FREE'):money(selected.price))+' · '+selected.city+', '+selected.state+' · MercadoUSA'}).catch(e=>Alert.alert(t.error,e.message))}><Text style={styles.secondaryText}>{say('Compartir','Share')}</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.secondaryButton,{flex:1}]} onPress={()=>shareListing(selected)}><Text style={styles.secondaryText}>↗ {say('Compartir','Share')}</Text></TouchableOpacity>
               </View>
               {origin&&Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude)&&<Text style={styles.muted}>{Math.round(miles(origin,selected))} mi · {say('Distancia aproximada','Approximate distance')}</Text>}
               {selected.seller_id&&user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
