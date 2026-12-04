@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, useWindowDimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -273,6 +273,15 @@ function Marketplace() {
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState([]);
   const [profilePage,setProfilePage]=useState(null);
+  const profileParent=useRef(null);
+  function openSettingsChild(page){profileParent.current='preferences';setProfilePage(page);}
+  function backProfilePage(){const parent=profileParent.current;profileParent.current=null;setProfilePage(parent);}
+  useEffect(()=>{const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
+    if(profilePage){backProfilePage();return true;}
+    if(tab!=='home'){if(tab==='messages'&&thread){setThread(null);return true;}setTab('home');return true;}
+    return false;
+  });return()=>subscription.remove();},[profilePage,tab,thread]);
+
   const [profileName,setProfileName]=useState('');
   const t = translations[language];
   const [avatarOpen,setAvatarOpen]=useState(false);
@@ -693,22 +702,22 @@ image_urls: imageUrls, ...coords
               ))}
             </View>
           ))}
-          <Modal visible={!!profilePage} onRequestClose={()=>setProfilePage(null)} animationType="slide">
+          <Modal visible={!!profilePage} onRequestClose={backProfilePage} animationType="slide">
             <SafeAreaView style={styles.modalSafe}>
               <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-                <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={()=>setProfilePage(null)}>
+                <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={backProfilePage}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
-          {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);setProfilePage(null);}}/>}
+          {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
-              ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>setProfilePage('notifications')],
-              ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>setProfilePage('settings')],
-              ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>setProfilePage('location')],
-              ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');setProfilePage('name');}],
-              ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>setProfilePage('safety')],
-              ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>setProfilePage('help')],
+              ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
+              ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
+              ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
+              ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
+              ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>openSettingsChild('safety')],
+              ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>openSettingsChild('help')],
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
           </>}
