@@ -868,6 +868,7 @@ image_urls: imageUrls, ...coords
             {[
               ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu información personal','Update your personal information'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
+              ['▤',say('Pedidos y pagos','Orders and payments'),say('Suscripciones y recibos','Subscriptions and receipts'),()=>openSettingsChild('payments')],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
@@ -876,6 +877,19 @@ image_urls: imageUrls, ...coords
               ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>openSettingsChild('help')],
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
+          </>}
+          {profilePage==='payments'&&<>
+            <Text style={styles.sectionTitle}>{say('Pedidos y pagos','Orders and payments')}</Text>
+            <Text style={styles.bodyText}>{say('Las compraventas se realizan en persona. Los pagos digitales de Premium todavía no están disponibles.','Marketplace transactions take place in person. Premium digital payments are not available yet.')}</Text>
+            {[
+              ['▤',say('Métodos de pago','Payment methods'),say('Próximamente','Coming soon'),null],
+              ['♛',say('Mi suscripción','My subscription'),say('Ver planes Premium','View Premium plans'),()=>openSettingsChild('premium')],
+              ['▧',say('Historial de pagos','Payment history'),say('Próximamente','Coming soon'),null],
+              ['▣',say('Mis compras','My orders'),say('Próximamente','Coming soon'),null],
+              ['✓',say('Mis ventas','My sales'),say('Productos vendidos','Sold items'),()=>user?openSettingsChild('sold'):setAuthOpen(true)],
+              ['↻',say('Restaurar compras','Restore purchases'),say('Próximamente','Coming soon'),null],
+              ['?',say('Ayuda con pagos','Payment support'),say('Información sobre pagos','Payment information'),()=>Alert.alert(say('Ayuda con pagos','Payment support'),say('Las suscripciones aún no están activas. No se realizarán cobros desde este menú.','Subscriptions are not active yet. No charges will be made from this menu.'))]
+            ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" disabled={!action} style={[styles.profileMenuRow,{opacity:action?1:.65}]} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>{action?'›':'·'}</Text></TouchableOpacity>)}
           </>}
           {profilePage==='notifications'&&<>
             <Text style={styles.sectionTitle}>{say('Notificaciones','Notifications')}</Text>
