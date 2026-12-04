@@ -54,10 +54,36 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 9', () => {
+test('Android keeps the existing package ID and advances to versionCode 10', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.1.9');
+  assert.equal(expo.version, '1.2.0');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 9);
+  assert.equal(expo.android.versionCode, 10);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
+});
+
+test('reviews enforce the five-star range and send only writable Supabase columns', async () => {
+  const { reviewPayload } = await import('../src/lib/releaseFeatures.mjs');
+  assert.deepEqual(reviewPayload('seller', 'buyer', 5, ' Great! '), {
+    seller_id: 'seller', rating: 5, comment: 'Great!'
+  });
+  for (const invalid of [0, 6, 4.5, NaN]) assert.equal(reviewPayload('s', 'b', invalid, 'ok'), null);
+  assert.equal(reviewPayload('s', 's', 4, 'ok'), null);
+  assert.equal(reviewPayload('s', null, 4, 'ok'), null);
+  assert.equal(reviewPayload('s', 'b', 4, '   '), null);
+  assert.equal(reviewPayload('s', 'b', 4, 'x'.repeat(1001)), null);
+});
+
+test('sound and vibration use independently configurable Android channels', async () => {
+  const { messageChannel, notificationDefaults } = await import('../src/lib/releaseFeatures.mjs');
+  assert.equal(messageChannel(notificationDefaults), 'mercadousa-messages');
+  const channels = [true, false].flatMap(sound => [true, false].map(vibration => messageChannel({ sound, vibration })));
+  assert.equal(new Set(channels).size, 4);
+});
+
+test('conversation queries load the associated listing title and photos', async () => {
+  const { conversationFields } = await import('../src/lib/releaseFeatures.mjs');
+  assert.match(conversationFields, /listing:listings\(title,image_urls\)/);
+  const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+  assert.match(app, /<ProductPhoto uri=\{thread\.listing\.image_urls/);
 });

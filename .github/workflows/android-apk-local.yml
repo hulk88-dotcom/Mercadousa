@@ -2,8 +2,7 @@ name: Android APK local (EAS)
 on:
   workflow_dispatch:
   push:
-    branches: [temporal/mercadousa-1.1.9]
-    paths: ['.github/workflows/android-apk-local.yml']
+    branches: [mercadousa-1.2.0]
 concurrency:
   group: signed-android-release
   cancel-in-progress: false
@@ -45,17 +44,6 @@ jobs:
           npx expo config --type public > /dev/null
       - name: Run release tests on Node.js 22
         run: npm test
-      - name: Configure optional Android push
-        env:
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
-        run: |
-          if [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > google-services.json
-            jq -e '.client[].client_info.android_client_info.package_name | select(. == "com.tumarca.mercadousa")' google-services.json >/dev/null
-            echo "GOOGLE_SERVICES_JSON=./google-services.json" >> "$GITHUB_ENV"
-          else
-            echo "::notice::Firebase configuration is absent. Android will use local foreground notifications."
-          fi
       - name: Validate JavaScript bundle
         run: npx expo export --platform android --output-dir "$RUNNER_TEMP/mercadousa-export"
       - name: Download previous signed APK
@@ -66,13 +54,13 @@ jobs:
       - name: Build signed APK locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.1.9.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.2.0.apk"
       - name: Verify signing certificate and Android version
         run: |
           sdkmanager "build-tools;35.0.0"
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
           original_apk="$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.1.9.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.2.0.apk"
           certificate() {
             local report digest
             report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
@@ -100,12 +88,12 @@ jobs:
           echo "$release_package"
           [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
           [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.1.9'"* ]]
+          [[ "$release_package" == *"versionName='1.2.0'"* ]]
           previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
           release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ "$previous_code" == 8 && "$release_code" == 9 ]]
+          [[ "$previous_code" == 8 && "$release_code" == 10 ]]
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.1.9-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.1.9.apk
+          name: MercadoUSA-1.2.0-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.2.0.apk
           if-no-files-found: error

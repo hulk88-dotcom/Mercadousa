@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking, Share, useWindowDimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -18,7 +18,8 @@ import { landscapes } from './src/data/landscapes';
 import { categoryLabel, listingCategories } from './src/data/categories.mjs';
 import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/data/featured.mjs';
 import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
-import { showLocalMessage, useMessageNotifications } from './src/lib/messageNotifications';
+import { conversationFields, reviewPayload } from './src/lib/releaseFeatures.mjs';
+import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories];
 const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
@@ -64,7 +65,7 @@ function AccountInfo({user,say,onSaved}){
  try{const {data,error}=await supabase.auth.updateUser({data:Object.fromEntries(Object.entries(form).map(([k,v])=>[k,v.trim()]))});if(error)throw error;onSaved(data.user);}catch(e){Alert.alert(say('Error','Error'),e.message);}finally{setBusy(false);}
  }
  return <View style={{paddingBottom:30}}>
- <View style={{alignItems:'center',padding:18}}><AvatarArt user={user} size={76}/><Text style={styles.profileName}>{form.display_name||say('Mi cuenta','My account')}</Text><Text style={styles.muted}>{say('Miembro de MercadoUSA','MercadoUSA member')}</Text></View>
+ <View style={{alignItems:'center',padding:18}}><AvatarArt user={user} size={76} square/><Text style={styles.profileName}>{form.display_name||say('Mi cuenta','My account')}</Text><Text style={styles.muted}>{say('Miembro de MercadoUSA','MercadoUSA member')}</Text></View>
  <Text style={styles.fieldLabel}>{say('Correo electrónico','Email address')}</Text><View style={[styles.fieldInput,{borderColor:COLORS.green}]}><Text style={{color:COLORS.navy}}>{user?.email||''}</Text></View>
  <Text style={styles.muted}>{say('Correo de acceso (solo lectura)','Sign-in email (read only)')}</Text>
  {fields.map(([key,es,en])=><Field key={key} goldOutline label={say(es+' (opcional)',en+' (optional)')} value={form[key]} onChangeText={value=>setForm(prev=>({...prev,[key]:value}))} keyboardType={key==='contact_phone'?'phone-pad':key==='zip'?'number-pad':'default'} multiline={key==='bio'}/>)}
@@ -81,6 +82,7 @@ function Marketplace() {
     AsyncStorage.setItem('mercadousa.language', next).catch(()=>{});
   }
   const [user, setUser] = useState(null);
+  const [sellerId, setSellerId] = useState(null);
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -103,7 +105,7 @@ function Marketplace() {
   const messageNotifications = useMessageNotifications(user?.id, async ({ conversationId, messageId }) => {
     const account = user?.id;
     if (!account || typeof conversationId !== 'string') return;
-    const { data } = await supabase.from('conversations').select('*').eq('id', conversationId).maybeSingle();
+    const { data } = await supabase.from('conversations').select(conversationFields).eq('id', conversationId).maybeSingle();
     if (data && account === currentUserId.current && [data.buyer_id, data.seller_id].includes(account)) {
       readNotice({ id: messageId, conversation: data });
     }
@@ -117,7 +119,7 @@ function Marketplace() {
     async function poll(){
       if(running)return;running=true;
       try{
-        const {data:convos,error}=await supabase.from('conversations').select('*').or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id);
+        const {data:convos,error}=await supabase.from('conversations').select(conversationFields).or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id);
         if(error||!active)return;
         const ids=(convos||[]).map(c=>c.id);
         if(!ids.length){setIncoming([]);previousIds=new Set();return;}
@@ -127,7 +129,7 @@ function Marketplace() {
         if (previousIds) {
           const latest = messages.find(message => !previousIds.has(message.id) &&
             Date.now() - Date.parse(message.created_at) < 60_000);
-          if (latest) showLocalMessage(latest, user.id)?.catch(() => {});
+          if (latest) messageNotifications.show(latest)?.catch(() => {});
         }
         previousIds = new Set(messages.map(message => message.id));
         setIncoming(messages.map(m=>({...m,conversation:convos.find(c=>c.id===m.conversation_id)})));
@@ -191,7 +193,7 @@ function Marketplace() {
     }
   }
   function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
-  async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select('*').order('created_at',{ascending:false});if(error)Alert.alert('Error',error.message);else setThreads(data||[]);}
+  async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select(conversationFields).order('created_at',{ascending:false});if(error)Alert.alert('Error',error.message);else setThreads(data||[]);}
   async function openThread(item, initialDraft = '') {
     if (!user) {
       setSelected(null);
@@ -201,14 +203,14 @@ function Marketplace() {
     if (!item.seller_id || item.seller_id === user.id) return;
 
     const { data: existing, error } = await supabase.from('conversations')
-      .select('*').eq('listing_id', item.id).eq('buyer_id', user.id).maybeSingle();
+      .select(conversationFields).eq('listing_id', item.id).eq('buyer_id', user.id).maybeSingle();
     if (error) return Alert.alert(t.error, error.message);
 
     let conversation = existing;
     if (!conversation) {
       const { data, error: insertError } = await supabase.from('conversations')
         .insert({ listing_id: item.id, buyer_id: user.id, seller_id: item.seller_id })
-        .select().single();
+        .select(conversationFields).single();
       if (insertError) return Alert.alert(t.error, insertError.message);
       conversation = data;
     }
@@ -614,17 +616,21 @@ image_urls: imageUrls, ...coords
   <Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
   <TouchableOpacity onPress={()=>{setDraft('');setThread(null);}}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
+  {thread.listing && <View style={[styles.meetup, {marginVertical: 8}]}>
+    <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:64,height:64,borderRadius:8,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
+    <Text numberOfLines={2} style={[styles.meetTitle,{flex:1}]}>{thread.listing.title}</Text>
+  </View>}
   <ScrollView style={{flex:1}}>{messages.map(m=><View key={m.id} style={{padding:12,marginVertical:4,borderRadius:12,backgroundColor:m.sender_id===user.id?'#59491D':'#252525'}}><Text style={styles.bodyText}>{m.body}</Text></View>)}</ScrollView>
   <TextInput style={styles.fieldInput} value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/>
   <TouchableOpacity style={styles.primaryButton} onPress={sendMessage} disabled={busy}><Text style={styles.primaryText}>{say('Enviar','Send')}</Text></TouchableOpacity>
-  </> : <ScrollView>{threads.map(c=><TouchableOpacity key={c.id} style={styles.profileBox} onPress={()=>setThread(c)}><Text style={styles.bodyText}>{listings.find(x=>x.id===c.listing_id)?.title||say('Conversación','Conversation')}</Text></TouchableOpacity>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
+  </> : <ScrollView>{threads.map(c=><TouchableOpacity key={c.id} style={styles.profileBox} onPress={()=>setThread(c)}><Text style={styles.bodyText}>{c.listing?.title||say('Conversación','Conversation')}</Text></TouchableOpacity>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' ? (
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
           <View style={styles.profileBox}>
             <TouchableOpacity onPress={()=>user?setAvatarOpen(true):setAuthOpen(true)} style={{alignItems:'center',marginBottom:12}}>
-              <AvatarArt user={user} size={96}/>
+              <AvatarArt user={user} size={96} square/>
               <Text style={{color:COLORS.green,fontWeight:'700',marginTop:8}}>{say('Cambiar foto de perfil','Change profile photo')}</Text>
             </TouchableOpacity>
             <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
@@ -645,6 +651,7 @@ image_urls: imageUrls, ...coords
             </Modal>
             <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}</Text>
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
+            {user && <TouchableOpacity style={styles.secondaryButton} onPress={() => setSellerId(user.id)}><Text style={styles.secondaryText}>{say('Ver mi perfil público','View my public profile')}</Text></TouchableOpacity>}
             <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? (language==='es'?'Cerrar sesión':'Sign out') : t.signInRegister}</Text></TouchableOpacity>
           </View>
           {user&&<View style={styles.profileBox}><Text style={styles.sectionTitle}>{say('Completa tu perfil','Complete your profile')}</Text><Text style={styles.bodyText}>{[user.email_confirmed_at,user.user_metadata?.display_name,user.user_metadata?.avatar_url||user.user_metadata?.avatar_preset].filter(Boolean).length}/3</Text></View>}
@@ -657,6 +664,7 @@ image_urls: imageUrls, ...coords
             ]],
             [say('Preferencias','Preferences'),[
               ['♡',say('Mis favoritos','My favorites'),say('Artículos guardados','Saved items'),()=>setTab('favorites')],
+              ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>setProfilePage('notifications')],
               ['◎',say('Idioma','Language'),say('Español / Inglés','Spanish / English'),()=>setProfilePage('settings')],
               ['⚙',say('Ajustes','Settings'),say('Configura MercadoUSA','Configure MercadoUSA'),()=>setProfilePage('preferences')],
               ['⌖',say('Mi ubicación','My location'),say('ZIP y radio de búsqueda','ZIP and search radius'),()=>setProfilePage('location')]
@@ -692,6 +700,7 @@ image_urls: imageUrls, ...coords
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
+              ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>setProfilePage('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>setProfilePage('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>setProfilePage('location')],
               ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');setProfilePage('name');}],
@@ -700,7 +709,28 @@ image_urls: imageUrls, ...coords
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
           </>}
-          {profilePage==='settings'&&<>
+          {profilePage==='notifications'&&<>
+            <Text style={styles.sectionTitle}>{say('Notificaciones','Notifications')}</Text>
+            <Text style={styles.bodyText}>{say('Avisos de mensajes mientras MercadoUSA está abierto.','Message alerts while MercadoUSA is open.')}</Text>
+            {[
+              ['enabled',say('Avisos de mensajes','Message alerts')],
+              ['sound',say('Sonido','Sound')],
+              ['vibration',say('Vibración','Vibration')],
+            ].map(([key,label])=><View key={key} style={styles.profileMenuRow}>
+              <Text style={[styles.profileMenuLabel,{flex:1}]}>{label}</Text>
+              <Switch accessibilityLabel={label} value={messageNotifications.preferences[key]}
+                disabled={!messageNotifications.android || !messageNotifications.ready || (key !== 'enabled' && !messageNotifications.preferences.enabled)}
+                onValueChange={value=>messageNotifications.setPreference(key,value).catch(error=>Alert.alert(t.error,error.message))}/>
+            </View>)}
+            {messageNotifications.android && !messageNotifications.allowed && <TouchableOpacity style={styles.secondaryButton} onPress={async () => {
+              try {
+                if (await messageNotifications.enable() === false) await Linking.openSettings();
+              } catch (error) {
+                Alert.alert(t.error, error.message);
+              }
+            }}><Text style={styles.secondaryText}>{say('Permitir avisos en Android','Allow Android notifications')}</Text></TouchableOpacity>}
+          </>}
+          {profilePage==='settings' &&<>
             <Text style={styles.sectionTitle}>{say('Idioma','Language')}</Text>
             {[['es','Español'],['en','English']].map(([code,label])=>(
               <TouchableOpacity key={code} style={styles.profileMenuRow} accessibilityRole="radio"
@@ -803,8 +833,9 @@ image_urls: imageUrls, ...coords
 <Text style={{color:COLORS.muted,marginTop:18,textAlign:'center'}}>{say('Próximamente. Los pagos todavía no están disponibles.','Coming soon. Payments are not available yet.')}</Text>
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setBoostInfo(false)}><Text style={styles.primaryText}>{say('Continuar gratis','Continue free')}</Text></TouchableOpacity>
 </View></View></Modal>
-<Modal visible={!!selected} animationType="slide" onRequestClose={() => photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
-        {selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
+<Modal visible={!!selected || !!sellerId} animationType="slide" onRequestClose={() => sellerId?setSellerId(null):photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
+        {sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} say={say}
+          onClose={()=>setSellerId(null)} onSignIn={()=>{setSellerId(null);setSelected(null);setAuthOpen(true);}}/> : selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><TouchableOpacity key={i} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={say("Ampliar fotografía","Enlarge photo")} onPress={()=>uri&&setPhotoIndex(i)}><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/></TouchableOpacity>)}</ScrollView>
             <View style={styles.detailContent}>
@@ -821,7 +852,9 @@ image_urls: imageUrls, ...coords
               <Text style={styles.sectionTitle}>{t.description}</Text>
               <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
-              <Text style={styles.muted}>{t.seller}: {selected.seller || t.member}</Text>
+              {selected.seller_id && <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setSellerId(selected.seller_id)}>
+                <Text style={styles.secondaryText}>{say('Ver perfil del vendedor','View seller profile')}</Text>
+              </TouchableOpacity>}
               {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
               {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say(`Destacar publicación · ${featuredPrice}`,`Boost listing · ${featuredPrice}`)}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
@@ -947,6 +980,93 @@ function AvatarArt({user,preset,size=72,square=false}){
  {landscape?<Image source={landscape.image} style={{width:size,height:size}}/>:p?<SvgXml xml={AVATAR_ART[p.id]} width={size} height={size}/>:user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:size,height:size}}/>:<Ionicons name="person" size={size*.5} color="#333"/>}
  </View>;
 }
+function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
+  const [info, setInfo] = useState(null);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const [profile, summary, reviews] = await Promise.all([
+        supabase.from('profiles').select('display_name, avatar_url, avatar_preset, city, state').eq('id', sellerId).maybeSingle(),
+        supabase.rpc('mercadousa_seller_stats', { target_seller: sellerId }).single(),
+        supabase.from('seller_reviews').select('reviewer_id,rating,comment,author:profiles!seller_reviews_reviewer_id_fkey(display_name)')
+          .eq('seller_id', sellerId).order('created_at', { ascending: false }).limit(50),
+      ]);
+      const failure = profile.error || summary.error || reviews.error;
+      if (failure) throw failure;
+      if (active) {
+        setInfo({ profile: profile.data, summary: summary.data, reviews: reviews.data });
+        setError('');
+      }
+    }
+    load().catch(failure => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [sellerId, viewerId, revision]);
+
+  async function save(action) {
+    if (!viewerId) return onSignIn();
+    if (pending || !info?.profile || viewerId === sellerId) return;
+    setPending(true);
+    try {
+      const { error: failure } = await action();
+      if (failure) throw failure;
+      setInfo(null);
+      setRevision(value => value + 1);
+    } catch (failure) {
+      Alert.alert(say('No se pudo guardar', 'Could not save'), failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const profile = info?.profile;
+  const summary = info?.summary;
+  const payload = reviewPayload(sellerId, viewerId, rating, comment);
+  const own = sellerId === viewerId;
+  return <SafeAreaView style={styles.modalSafe}>
+    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <TouchableOpacity accessibilityRole="button" style={styles.back} onPress={onClose}><Text style={styles.secondaryText}>{say('Volver', 'Back')}</Text></TouchableOpacity>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Perfil del vendedor', 'Seller profile')}</Text>
+      {error ? <TouchableOpacity onPress={() => { setError(''); setRevision(value => value + 1); }}><Text style={styles.bodyText}>{error} · {say('Reintentar', 'Retry')}</Text></TouchableOpacity> : !info ?
+        <Text style={styles.bodyText}>{say('Cargando…', 'Loading…')}</Text> : <>
+        <View style={styles.profileBox}>
+          <AvatarArt user={{ user_metadata: profile }} square size={88} />
+          <Text style={styles.profileName}>{profile?.display_name || say('Miembro de MercadoUSA', 'MercadoUSA member')}</Text>
+          <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>
+          <Text style={styles.bodyText}>{summary.follower_count} {say('seguidores', 'followers')}</Text>
+          {!own && profile && <TouchableOpacity accessibilityRole="button" disabled={pending} style={styles.primaryButton} onPress={() => save(() =>
+            summary.following ? supabase.from('seller_follows').delete().eq('seller_id', sellerId).eq('follower_id', viewerId) :
+              supabase.from('seller_follows').insert({ seller_id: sellerId })
+          )}><Text style={styles.primaryText}>{summary.following ? say('Dejar de seguir', 'Unfollow') : say('Seguir', 'Follow')}</Text></TouchableOpacity>}
+        </View>
+        <Text style={styles.sectionTitle}>{say('Valoraciones', 'Reviews')}</Text>
+        <Text style={styles.bodyText}>{summary.review_count ? `★ ${summary.average_rating}/5 (${summary.review_count})` : say('Sin valoraciones', 'No reviews yet')}</Text>
+        {!own && profile && !summary.reviewed && (viewerId ? <>
+          <View style={{ flexDirection: 'row', marginVertical: 8 }}>
+            {[1, 2, 3, 4, 5].map(star => <TouchableOpacity key={star} disabled={pending} accessibilityRole="radio" accessibilityState={{ checked: rating === star }}
+              accessibilityLabel={`${star} ${star === 1 ? say('estrella', 'star') : say('estrellas', 'stars')}`} onPress={() => setRating(star)} style={{ padding: 8 }}>
+              <Text style={{ color: COLORS.green, fontSize: 30 }}>{star <= rating ? '★' : '☆'}</Text>
+            </TouchableOpacity>)}
+          </View>
+          <TextInput style={styles.fieldInput} multiline maxLength={1000} value={comment} onChangeText={setComment}
+            accessibilityLabel={say('Comentario', 'Comment')} placeholder={say('Escribe un comentario', 'Write a comment')} placeholderTextColor={COLORS.muted} />
+          <TouchableOpacity accessibilityRole="button" disabled={!payload || pending} style={[styles.primaryButton, { opacity: payload && !pending ? 1 : 0.5 }]}
+            onPress={() => save(() => supabase.from('seller_reviews').insert(payload))}><Text style={styles.primaryText}>{say('Publicar valoración', 'Post review')}</Text></TouchableOpacity>
+        </> : <TouchableOpacity onPress={onSignIn} style={styles.secondaryButton}><Text style={styles.secondaryText}>{say('Inicia sesión para valorar', 'Sign in to leave a review')}</Text></TouchableOpacity>)}
+        {info.reviews.map(review => <View key={review.reviewer_id} style={[styles.profileBox, { alignItems: 'flex-start' }]}>
+          <Text style={styles.secondaryText}>{review.author?.display_name || say('Miembro', 'Member')} · {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</Text>
+          <Text style={styles.bodyText}>{review.comment}</Text>
+        </View>)}
+      </>}
+    </ScrollView>
+  </SafeAreaView>;
+}
+
 function OwnListings({user,status,say,onSelect}){const [rows,setRows]=useState([]);const [error,setError]=useState('');useEffect(()=>{if(!user)return;let active=true;supabase.from('listings').select('*').eq('seller_id',user.id).eq('status',status).then(r=>{if(active){setRows(r.data||[]);setError(r.error?.message||'');}});return()=>{active=false;};},[user?.id,status]);return <View>{error?<Text style={styles.bodyText}>{error}</Text>:rows.map(item=><TouchableOpacity key={item.id} style={styles.profileBox} onPress={()=>onSelect(item)}><Text style={styles.secondaryText}>{item.title} · {money(item.price)}</Text></TouchableOpacity>)}{!rows.length&&!error&&<Text style={styles.bodyText}>{say('Sin publicaciones','No listings')}</Text>}</View>}
 function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
 function Tab({icon,label,active,onPress}) {
