@@ -199,6 +199,7 @@ function Marketplace() {
   const [locating,setLocating]=useState(false);
   const [mapDragging,setMapDragging]=useState(false);
   const [listingZip,setListingZip]=useState('');
+  const [listingLocationOpen,setListingLocationOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const say=(es,en)=>language==='es'?es:en;
   async function locate(code){
@@ -210,7 +211,7 @@ function Marketplace() {
     if (!place || !hasCoordinates(place)) {
       throw new Error(say('Código postal no encontrado','ZIP code not found'));
     }
-    return {latitude:Number(place.latitude),longitude:Number(place.longitude)};
+    return {latitude:Number(place.latitude),longitude:Number(place.longitude),city:place['place name'],state:place['state abbreviation']};
   }
   async function applyLocation() {
     if (locating) return;
@@ -301,7 +302,7 @@ function Marketplace() {
     });
   },[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
-  function editListing(item){setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+  function editListing(item){setListingLocationOpen(false);setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
@@ -605,11 +606,12 @@ const [newPassword, setNewPassword] = useState('');
     }
     const price = form.category === 'Free Items' ? 0 : Number(form.price);
     const invalidPrice = form.category !== 'Free Items' && (!Number.isFinite(price) || price <= 0);
-    if (!form.title.trim() || invalidPrice || !form.city.trim() || !form.state.trim()) {
+    if (!form.title.trim() || invalidPrice) {
       return Alert.alert(t.missingFields, t.requiredFields);
     }
     let imageUrls=[];
-    let coords={}; if(listingZip){try{const point=await locate(listingZip.trim());coords={latitude:Number(point.latitude.toFixed(2)),longitude:Number(point.longitude.toFixed(2))};}catch(e){return Alert.alert('Error',e.message);}}
+    let coords={},city=form.city.trim(),state=form.state.trim(); if(listingZip){try{const point=await locate(listingZip.trim());coords={latitude:Number(point.latitude.toFixed(2)),longitude:Number(point.longitude.toFixed(2))};city=point.city;state=point.state;}catch(e){setListingLocationOpen(true);return Alert.alert(t.error,e.message);}} if(!city||!state){setListingLocationOpen(true);return Alert.alert(say('Selecciona tu ubicación','Choose your location'),say('Introduce tu código postal una vez.','Enter your ZIP code once.'));}
+    if(listingZip)AsyncStorage.setItem('mercadousa.listingZip.'+data.user.id,listingZip.trim()).catch(()=>{});
     try {
       for (const [i,asset] of photo.entries()) {
         if(asset.remote){imageUrls.push(asset.uri);continue;}
@@ -623,7 +625,7 @@ const [newPassword, setNewPassword] = useState('');
     } catch(e){return Alert.alert(say('Error de fotografía','Photo error'),e.message);}
     const item = {
       id: 'local-' + Date.now(), title: form.title.trim(), price,
-      description: form.description.trim(), city: form.city.trim(), state: form.state.trim(),
+      description: form.description.trim(), city, state,
       category: form.category, seller: user?.email || 'MercadoUSA member',
         image_urls: imageUrls,
       created_at: new Date().toISOString()
@@ -662,7 +664,9 @@ image_urls: imageUrls, ...coords
       return;
     }
     setEditing(null);
-    setListingZip('');
+    setListingLocationOpen(false);
+    setListingZip(origin?.zip||zip||user?.user_metadata?.zip||'');
+    AsyncStorage.getItem('mercadousa.listingZip.'+user.id).then(v=>{if(v&&!origin?.zip&&!zip&&!user?.user_metadata?.zip)setListingZip(current=>current||v);}).catch(()=>{});
     setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'});
     setPhoto([]);
     setCreateOpen(true);
@@ -1065,9 +1069,8 @@ image_urls: imageUrls, ...coords
               <Field goldOutline label={t.itemTitle} value={form.title} onChangeText={v => setForm({...form,title:v})} placeholder={t.titlePlaceholder}/>
               {form.category !== 'Free Items' && <Field goldOutline label={t.price} value={form.price} onChangeText={v => setForm({...form,price:v.replace(/[^0-9.]/g,'')})} placeholder="0.00" keyboardType="decimal-pad"/>}
               <Field goldOutline label={t.description} value={form.description} onChangeText={v => setForm({...form,description:v})} placeholder={t.descriptionPlaceholder} multiline/>
-              <Field goldOutline label={t.city} value={form.city} onChangeText={v => setForm({...form,city:v})} placeholder="City"/>
-              <Field goldOutline label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
-              <Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
+              <TouchableOpacity accessibilityRole="button" onPress={()=>setListingLocationOpen(v=>!v)} style={{borderWidth:1,borderColor:COLORS.line,borderRadius:12,padding:14,marginVertical:8}}><Text style={{color:COLORS.green,fontWeight:'700'}}>⌖ {say('Ubicación de venta','Selling location')} ›</Text><Text style={styles.muted}>{listingZip?'ZIP '+listingZip:[form.city,form.state].filter(Boolean).join(', ')||say('Selecciona tu código postal','Choose your ZIP code')}</Text></TouchableOpacity>
+              {listingLocationOpen&&<Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={v=>setListingZip(v.replace(/\D/g,'').slice(0,5))} placeholder="ZIP" keyboardType="number-pad"/>}
               <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
               <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{listingCategories.map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{categoryLabel(c,language)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
