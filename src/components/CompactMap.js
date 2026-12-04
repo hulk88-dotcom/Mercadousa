@@ -25,10 +25,11 @@ export function hasCoordinates(item) {
     Math.abs(Number(item.latitude)) <= 90 && Math.abs(Number(item.longitude)) <= 180;
 }
 
-export default function CompactMap({ origin, radius, listings, onSelect, onDrag, say }) {
+export default function CompactMap({ origin, radius, listings, onSelect, onDrag, say, expanded=false }) {
   const initialZoom = origin ? clamp(Math.floor(Math.log2(2800 / radius)), 4, MAX_ZOOM) : 3;
   const [camera, setCamera] = useState(() => ({ ...mapPoint(origin || USA, initialZoom), zoom: initialZoom }));
   const [width, setWidth] = useState(0);
+  const [height,setHeight]=useState(HEIGHT);
   const [selection, setSelection] = useState(null);
   const liveCamera = useRef(camera);
   const dragStart = useRef(camera);
@@ -87,7 +88,7 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
   const count = 2 ** camera.zoom;
   const world = count * TILE;
   const left = camera.x - width / 2;
-  const top = camera.y - HEIGHT / 2;
+  const top = camera.y - height / 2;
   const toScreen = ({ x, y }) => ({
     x: wrap(x - camera.x + world / 2, world) - world / 2 + width / 2,
     y: y - top,
@@ -97,7 +98,7 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
 
   if (width > 0) {
     for (let x = Math.floor(left / TILE); x <= Math.floor((left + width - 1) / TILE); x++) {
-      for (let y = Math.max(0, Math.floor(top / TILE)); y < count && y <= Math.floor((top + HEIGHT - 1) / TILE); y++) {
+      for (let y = Math.max(0, Math.floor(top / TILE)); y < count && y <= Math.floor((top + height - 1) / TILE); y++) {
         const uri = `https://tile.openstreetmap.org/${camera.zoom}/${wrap(x, count)}/${y}.png`;
         tiles.push(<Image key={`${camera.zoom}/${x}/${y}`} source={{ uri, headers: TILE_HEADERS }}
           fadeDuration={0} style={[styles.tile, { left: x * TILE - left, top: y * TILE - top }]}/>);
@@ -105,7 +106,7 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
     }
     listings.filter(hasCoordinates).forEach(item => {
       const point = toScreen(mapPoint(item, camera.zoom));
-      if (point.x < 16 || point.x > width - 16 || point.y < 16 || point.y > HEIGHT - 16) return;
+      if (point.x < 16 || point.x > width - 16 || point.y < 16 || point.y > height - 16) return;
       const key = `${Math.round(point.x / 34)}/${Math.round(point.y / 34)}`;
       if (!groups.has(key)) groups.set(key, { point, items: [] });
       groups.get(key).items.push(item);
@@ -117,8 +118,8 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
   const selected = listings.find(item => item.id === selectedItems[index % selectedItems.length]);
 
   return (
-    <View>
-      <View style={styles.map} onLayout={event => setWidth(event.nativeEvent.layout.width)} {...pan.panHandlers}>
+    <View style={expanded?{flex:1}:undefined}>
+      <View style={[styles.map,expanded&&{flex:1,height:undefined}]} onLayout={event => {setWidth(event.nativeEvent.layout.width);setHeight(event.nativeEvent.layout.height);}} {...pan.panHandlers}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {tiles}
           {center && <>
