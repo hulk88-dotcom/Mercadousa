@@ -979,7 +979,7 @@ image_urls: imageUrls, ...coords
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setBoostInfo(false)}><Text style={styles.primaryText}>{say('Continuar gratis','Continue free')}</Text></TouchableOpacity>
 </View></View></Modal>
 <Modal visible={!!selected || !!sellerId} animationType="slide" onRequestClose={() => sellerId?setSellerId(null):photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
-        {sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} say={say}
+        {sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} ownAccount={user?.id===sellerId?user:null} say={say}
           onClose={()=>setSellerId(null)} onSignIn={()=>{setSellerId(null);setSelected(null);setAuthOpen(true);}}/> : selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><TouchableOpacity key={i} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={say("Ampliar fotografía","Enlarge photo")} onPress={()=>uri&&setPhotoIndex(i)}><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/></TouchableOpacity>)}</ScrollView>
@@ -1178,7 +1178,7 @@ function SellerSummary({sellerId,say,onOpen}) {
  </View>;
 }
 
-function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
+function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -1234,15 +1234,17 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
   const profile = info?.profile;
   const summary = info?.summary;
   const payload = reviewPayload(sellerId, viewerId, rating, comment);
-  const own = sellerId === viewerId;
+  const own = !!viewerId && sellerId === viewerId;
+  const privateAccount=own&&ownAccount?.id===sellerId?ownAccount:null;
+  const privateMeta=privateAccount?.user_metadata||{};
   return <SafeAreaView style={styles.modalSafe}>
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <TouchableOpacity accessibilityRole="button" style={styles.back} onPress={onClose}><Text style={styles.secondaryText}>{say('Volver', 'Back')}</Text></TouchableOpacity>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Perfil del vendedor', 'Seller profile')}</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{own?say('Mi perfil','My profile'):say('Perfil del vendedor', 'Seller profile')}</Text>
       {error ? <TouchableOpacity onPress={() => { setError(''); setRevision(value => value + 1); }}><Text style={styles.bodyText}>{error} · {say('Reintentar', 'Retry')}</Text></TouchableOpacity> : !info ?
         <Text style={styles.bodyText}>{say('Cargando…', 'Loading…')}</Text> : <>
         <View style={styles.profileBox}>
-          <AvatarArt language={say('es','en')} user={{ user_metadata: profile }} square size={88} />
+          <AvatarArt language={say('es','en')} user={privateAccount||{ user_metadata: profile }} square size={88} />
           <Text style={styles.profileName}>{profile?.display_name || say('Miembro de MercadoUSA', 'MercadoUSA member')}</Text>
           {[profile?.city, profile?.state].some(Boolean) && <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>}
           <SellerRegistrationDate profile={profile} say={say} />
@@ -1252,6 +1254,7 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
               supabase.from('seller_follows').insert({ seller_id: sellerId })
           )}><Text style={styles.primaryText}>{summary.following ? say('Dejar de seguir', 'Unfollow') : say('Seguir', 'Follow')}</Text></TouchableOpacity>}
         </View>
+        {privateAccount&&<View style={[styles.profileBox,{alignItems:'stretch',padding:16}]}><Text style={{color:COLORS.green,fontSize:17,fontWeight:'800'}}>{say('Información privada','Private information')}</Text><Text style={styles.muted}>{say('Solo tú puedes ver estos datos','Only you can see these details')}</Text>{[[say('Nombre completo','Full name'),privateMeta.full_name],[say('Número de celular','Mobile phone'),privateMeta.contact_phone||privateAccount.phone],[say('Correo electrónico','Email'),privateAccount.email],[say('Código postal','ZIP code'),privateMeta.zip]].map(([label,value])=><View key={label} style={{paddingVertical:12,borderBottomWidth:1,borderColor:COLORS.line}}><Text style={styles.muted}>{label}</Text><Text style={{color:COLORS.navy,fontSize:16,marginTop:4}}>{value||say('No indicado','Not provided')}</Text></View>)}</View>}
         <Text style={styles.sectionTitle}>{say('Valoraciones', 'Reviews')}</Text>
         <Text style={styles.bodyText}>{summary.review_count ? `★ ${summary.average_rating}/5 (${summary.review_count})` : say('Sin valoraciones', 'No reviews yet')}</Text>
         {!own && profile && !summary.reviewed && (viewerId ? <>
