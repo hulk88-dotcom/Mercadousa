@@ -866,6 +866,7 @@ image_urls: imageUrls, ...coords
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
+              ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu información personal','Update your personal information'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
