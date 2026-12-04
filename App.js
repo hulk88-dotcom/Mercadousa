@@ -25,7 +25,17 @@ const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
 
-export default function App() { return <SafeAreaProvider><Marketplace /></SafeAreaProvider>; }
+export default function App() {
+  const [starting,setStarting]=useState(true);
+  useEffect(()=>{
+    const timer=setTimeout(()=>setStarting(false),3000);
+    return ()=>clearTimeout(timer);
+  },[]);
+  return <SafeAreaProvider>{starting?<View style={{flex:1,backgroundColor:COLORS.bg,alignItems:'center',justifyContent:'center'}}>
+    <StatusBar style="light"/>
+    <Image source={require('./a_square_app_icon_logo_with_rounded_corners_a_ric.png')} accessibilityLabel="MercadoUSA" resizeMode="contain" style={{width:180,height:180,borderRadius:24}}/>
+  </View>:<Marketplace />}</SafeAreaProvider>;
+}
 
 function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
  const {width,height}=useWindowDimensions();
