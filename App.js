@@ -285,6 +285,8 @@ const [newPassword, setNewPassword] = useState('');
   const [profileName,setProfileName]=useState('');
   const t = translations[language];
   const [avatarOpen,setAvatarOpen]=useState(false);
+  const [avatarPreview,setAvatarPreview]=useState(false);
+  const avatarWindow=useWindowDimensions();
   const [avatarGroup,setAvatarGroup]=useState('religious');
   const chatScroll=useRef(null);
   async function choosePreset(id) {
@@ -639,10 +641,22 @@ image_urls: imageUrls, ...coords
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
           <View style={styles.profileBox}>
-            <TouchableOpacity onPress={()=>user?setAvatarOpen(true):setAuthOpen(true)} style={{alignItems:'center',marginBottom:12}}>
-              <AvatarArt user={user} size={96} square/>
-              <Text style={{color:COLORS.green,fontWeight:'700',marginTop:8}}>{say('Cambiar foto de perfil','Change profile photo')}</Text>
-            </TouchableOpacity>
+            <View style={{alignItems:'center',marginBottom:12}}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ampliar foto de perfil','Enlarge profile photo')} onPress={()=>user?setAvatarPreview(true):setAuthOpen(true)}>
+                <AvatarArt user={user} size={96} square/>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" onPress={()=>user?setAvatarOpen(true):setAuthOpen(true)} style={{paddingVertical:8}}>
+                <Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Cambiar foto de perfil','Change profile photo')}</Text>
+              </TouchableOpacity>
+            </View>
+            <Modal visible={avatarPreview} animationType="fade" onRequestClose={()=>setAvatarPreview(false)}>
+              <SafeAreaView style={{flex:1,backgroundColor:'#000'}}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setAvatarPreview(false)} style={{alignSelf:'flex-end',padding:18}}><Text style={{color:'#fff',fontSize:32}}>×</Text></TouchableOpacity>
+                <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
+                  <AvatarArt user={user} square size={Math.max(96,Math.min(avatarWindow.width-24,avatarWindow.height-120))}/>
+                </View>
+              </SafeAreaView>
+            </Modal>
             <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
               <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:16,paddingVertical:32}}>
                 <View style={{flex:1,backgroundColor:'#202020',borderRadius:20,padding:14,overflow:'hidden'}}>
