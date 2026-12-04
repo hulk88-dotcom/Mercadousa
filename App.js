@@ -802,6 +802,7 @@ image_urls: imageUrls, ...coords
               ['☏',say('Conversaciones','Conversations'),say('Contacta con compradores','Contact buyers'),()=>user?setTab('messages'):setAuthOpen(true)]
             ]],
             [say('Preferencias','Preferences'),[
+              ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Personalización y beneficios exclusivos','Customization and exclusive benefits'),()=>setProfilePage('premium')],
               ['♡',say('Mis favoritos','My favorites'),say('Artículos guardados','Saved items'),()=>setTab('favorites')],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>setProfilePage('notifications')],
               ['◎',say('Idioma','Language'),say('Español / Inglés','Spanish / English'),()=>setProfilePage('settings')],
@@ -835,6 +836,7 @@ image_urls: imageUrls, ...coords
                 <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={backProfilePage}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
+          {profilePage==='premium'&&<PremiumPreview say={say}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
@@ -1273,6 +1275,27 @@ function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn 
       </>}
     </ScrollView>
   </SafeAreaView>;
+}
+
+function PremiumPreview({say}){
+ const [annual,setAnnual]=useState(true);
+ const [size,setSize]=useState(17);
+ const [color,setColor]=useState('#D4AF37');
+ const [square,setSquare]=useState(false);
+ const [background,setBackground]=useState('#121212');
+ const features=[['25 fotografías por publicación','25 photos per listing'],['Temas y fondos exclusivos','Exclusive themes and backgrounds'],['Insignia y portada de perfil','Profile badge and cover'],['Estadísticas de ventas','Sales statistics'],['Respuestas rápidas','Quick replies'],['Modo vacaciones','Vacation mode'],['Sin publicidad','Ad-free browsing']];
+ return <View style={{gap:12}}><Text style={[styles.sectionTitle,{color:COLORS.green}]}>♛ MercadoUSA Premium</Text>
+ <Text style={styles.bodyText}>{say('Vista previa: las suscripciones aún no están disponibles.','Preview: subscriptions are not available yet.')}</Text>
+ <View style={{flexDirection:'row',gap:8}}>{[false,true].map(a=><TouchableOpacity key={String(a)} accessibilityRole="radio" accessibilityState={{checked:annual===a}} onPress={()=>setAnnual(a)} style={{flex:1,padding:14,borderWidth:2,borderColor:annual===a?COLORS.green:COLORS.line,borderRadius:12}}><Text style={{color:COLORS.navy,fontWeight:'800',fontSize:22}}>{a?'$9.99':'$2.99'}</Text><Text style={styles.muted}>{a?say('Por año · Ahorra 72%','Per year · Save 72%'):say('Por mes','Per month')}</Text></TouchableOpacity>)}</View>
+ <Text style={styles.sectionTitle}>{say('Personaliza tus mensajes','Customize your messages')}</Text>
+ <View style={{flexDirection:'row',alignItems:'center',gap:16}}><TouchableOpacity accessibilityLabel={say('Reducir letra','Decrease font')} onPress={()=>setSize(v=>Math.max(12,v-1))}><Text style={{color:COLORS.green,fontSize:24}}>A−</Text></TouchableOpacity><Text style={styles.bodyText}>{size}</Text><TouchableOpacity accessibilityLabel={say('Aumentar letra','Increase font')} onPress={()=>setSize(v=>Math.min(26,v+1))}><Text style={{color:COLORS.green,fontSize:24}}>A+</Text></TouchableOpacity></View>
+ <Text style={styles.bodyText}>{say('Color de letra','Text color')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>{['#D4AF37','#FFFFFF','#FF7777','#75BFFF','#77E2A2','#D6A0FF'].map(c=><TouchableOpacity key={c} accessibilityLabel={c} accessibilityState={{selected:c===color}} onPress={()=>setColor(c)} style={{width:36,height:36,borderRadius:18,backgroundColor:c,borderWidth:color===c?3:0,borderColor:'#888'}}/>)}</View>
+ <Text style={styles.bodyText}>{say('Fondo del chat','Chat background')}</Text><View style={{flexDirection:'row',gap:10}}>{['#121212','#242037','#17302A','#382323'].map(c=><TouchableOpacity key={c} accessibilityLabel={c} accessibilityState={{selected:c===background}} onPress={()=>setBackground(c)} style={{width:42,height:36,borderRadius:6,backgroundColor:c,borderWidth:2,borderColor:c===background?COLORS.green:COLORS.line}}/>)}</View>
+ <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={styles.bodyText}>{say('Burbujas cuadradas','Square bubbles')}</Text><Switch value={square} onValueChange={setSquare}/></View>
+ <View style={{backgroundColor:background,padding:14,borderRadius:12,gap:10}}><Text style={{color,fontSize:size,backgroundColor:'#292929',padding:12,borderRadius:square?4:18,alignSelf:'flex-start'}}>{say('Hola, ¿sigue disponible?','Hi, is it available?')}</Text><Text style={{color:'#111',fontSize:size,backgroundColor:'#D4AF37',padding:12,borderRadius:square?4:18,alignSelf:'flex-end'}}>{say('Sí, disponible.','Yes, available.')}</Text></View>
+ {features.map(([es,en])=><Text key={en} style={styles.bodyText}>✓ {say(es,en)}</Text>)}
+ <Text style={styles.muted}>{say('Las funciones gratuitas no cambian. Las opciones de esta pantalla son una demostración.','Free features remain unchanged. These options are a demonstration.')}</Text>
+ <View style={[styles.primaryButton,{opacity:.55}]}><Text style={styles.primaryText}>{say('Suscripciones próximamente','Subscriptions coming soon')}</Text></View></View>;
 }
 
 function ChatListingCard({thread,say,onOpen}){
