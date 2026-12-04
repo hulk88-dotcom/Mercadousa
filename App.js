@@ -1,7 +1,7 @@
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking, Share } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -539,9 +539,9 @@ image_urls: imageUrls, ...coords
             {locationControls}
             <CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius}
               listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}
-            </ScrollView>
+            <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:12,marginVertical:14}}>
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}
+            </View>
           </>}
           <View style={styles.sectionRow}>
             <Text style={styles.sectionTitle}>{tab === 'favorites' ? t.savedItems : t.recentListings}</Text>
@@ -574,6 +574,12 @@ image_urls: imageUrls, ...coords
               <Text style={styles.detailPrice}>{(Number(selected.price)===0?say('GRATIS','FREE'):money(selected.price))}</Text>
               <Text style={styles.detailTitle}>{selected.title}</Text>
               <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
+              <View style={{flexDirection:'row',gap:12,marginVertical:12}}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>toggleFavorite(selected.id)}><Text style={styles.secondaryText}>{favorites.includes(selected.id)?'♥':'♡'} {say('Guardar','Save')}</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>Share.share({message:selected.title+' · '+money(selected.price)+' · '+selected.city+', '+selected.state+' · MercadoUSA'}).catch(e=>Alert.alert(t.error,e.message))}><Text style={styles.secondaryText}>{say('Compartir','Share')}</Text></TouchableOpacity>
+              </View>
+              {origin&&Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude)&&<Text style={styles.muted}>{Math.round(miles(origin,selected))} mi · {say('Distancia aproximada','Approximate distance')}</Text>}
+              {user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>{setDraft(say('Hola, ¿sigue disponible?','Hi, is this still available?'));openThread(selected);}}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
               <Text style={styles.sectionTitle}>{t.description}</Text>
               <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
