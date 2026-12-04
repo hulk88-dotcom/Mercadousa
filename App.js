@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, useWindowDimensions, useColorScheme } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -182,6 +182,9 @@ function Marketplace() {
     setNoticeOpen(false);setSelected(null);setDraft('');setTab('messages');setThread(m.conversation);
   }
   const [thread,setThread]=useState(null);
+  const [chatKeyboard,setChatKeyboard]=useState(false);
+  useEffect(()=>{const a=Keyboard.addListener('keyboardDidShow',()=>setChatKeyboard(true));const b=Keyboard.addListener('keyboardDidHide',()=>setChatKeyboard(false));return()=>{a.remove();b.remove();};},[]);
+  const fullChat=tab==='messages'&&!!thread;
   const [messageResult,setMessageResult]=useState(null);
   const messages=messageResult?.threadId===thread?.id && messageResult?.userId===user?.id
     ? messageResult?.rows || [] : [];
@@ -730,22 +733,22 @@ image_urls: imageUrls, ...coords
   );
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="light"/>
-      <Header/>
+    <SafeAreaView style={[styles.safe,fullChat&&{backgroundColor:chatAppearance.background}]}>
+      <StatusBar style={fullChat&&lightChat?"dark":"light"}/>
+      {!fullChat&&<Header/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
-  <TouchableOpacity onPress={()=>{setDraft('');setSalesEmojiOpen(false);setThread(null);}}><Text style={[styles.secondaryText,{fontSize:14,paddingVertical:5,color:chatInk}]}>{say('‹ Volver a conversaciones','‹ Back to conversations')}</Text></TouchableOpacity>
-  {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4}}>
+  <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:4}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Volver','Back')} onPress={()=>{Keyboard.dismiss();setDraft('');setSalesEmojiOpen(false);setThread(null);}} style={{padding:8}}><Text style={{fontSize:28,color:chatInk}}>‹</Text></TouchableOpacity>
+  {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4,flex:1}}>
     <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={34} square/>
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:chatInk,fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:chatMuted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
-  </TouchableOpacity>}
-  {thread.listing && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
+  </TouchableOpacity>}</View>
+  {thread.listing && !chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
   <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}><ChatPattern index={chatAppearance.pattern}/><ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:5,marginVertical:4}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,backgroundColor:own?chatAppearance.sent:chatAppearance.received}}><Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView></View>
   {salesEmojiOpen&&<View style={{backgroundColor:lightChat?'#E5E7EB':'#202020',borderRadius:12,padding:8,maxHeight:180}}><Text style={{color:COLORS.green,fontWeight:'700',padding:4}}>{say('Emoticonos de ventas','Sales emojis')}</Text><ScrollView nestedScrollEnabled><View style={{flexDirection:'row',flexWrap:'wrap'}}>{['💰','🤝','🏷️','🛒','💵','✅','📍','🔒','🔥','⏰','📦','⭐','👍','🙏','💲','👑'].map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={e} onPress={()=>setDraft(v=>v+e)} style={{width:'25%',alignItems:'center',padding:8}}><Text style={{fontSize:26}}>{e}</Text></TouchableOpacity>)}</View></ScrollView></View>}
-  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{padding:5}}><Ionicons name="happy-outline" size={26} color={COLORS.green}/></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110,backgroundColor:lightChat?'#FFFFFF':'#292929',color:chatInk}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={chatMuted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{padding:5}}><Ionicons name="happy-outline" size={26} color={COLORS.green}/><Text style={{fontSize:18,color:COLORS.green}}>☺</Text></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:16,borderRadius:22,marginBottom:0,maxHeight:90,paddingVertical:9,backgroundColor:lightChat?'#FFFFFF':'#292929',color:chatInk}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={chatMuted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' ? (
@@ -948,13 +951,13 @@ image_urls: imageUrls, ...coords
           {/* Reserved banner only; no ad requests until a provider is configured. */}
         </ScrollView>
       )}
-      <View style={styles.tabBar}>
+      {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
   <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => setTab('messages')}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
-      </View>
+      </View>}
 
       <Modal visible={publishNotice!==null} transparent animationType="fade" onRequestClose={()=>setPublishNotice(null)}>
         <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.72)',justifyContent:'center',alignItems:'center',padding:24}}>
