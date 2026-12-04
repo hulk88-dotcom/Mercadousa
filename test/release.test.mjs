@@ -97,3 +97,27 @@ test('seller registration dates use the persisted timestamp in both languages', 
   assert.equal(formatSellerRegistrationDate(null, 'en-US'), null);
   assert.equal(formatSellerRegistrationDate('invalid', 'en-US'), null);
 });
+
+test('religious gallery bundles 20 distinct illustrations and ten bilingual prayer cards', async () => {
+  const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+  const manifest = readFileSync(new URL('../src/data/religiousImages.js', import.meta.url), 'utf8');
+  const dir = new URL('../assets/religious/', import.meta.url);
+  const illustratedPresets = app.match(/const religiousPresets=\[([\s\S]+?)\];/)[1];
+  const embedded = [...illustratedPresets.matchAll(/id:'([^']+)'/g)].map(match => match[1]);
+  const bundled = [...manifest.matchAll(/id: '([^']+)'.*\/religious\/([^']+)\.jpg/g)];
+  assert.equal(new Set([...embedded, ...bundled.map(match => match[1])]).size, 20);
+  for (const id of embedded) assert.ok(app.includes(`"${id}":"<svg`));
+  assert.deepEqual(bundled.map(match => `${match[2]}.jpg`).sort(), readdirSync(dir).sort());
+  for (const [, , basename] of bundled) {
+    assert.equal(readFileSync(new URL(`${basename}.jpg`, dir)).readUInt16BE(), 0xffd8);
+  }
+  const { prayerCards, prayerArtwork } = await import('../src/data/prayers.mjs');
+  const ids = new Set(prayerCards.map(card => card.id));
+  assert.equal(ids.size, 10);
+  for (const id of ['trust', 'peace', 'mary', 'faith', 'thanks']) assert.ok(ids.has(id));
+  for (const card of prayerCards) {
+    assert.ok(card.es && card.en && card.esLines.length && card.enLines.length);
+    assert.notEqual(prayerArtwork(card, 'es'), prayerArtwork(card, 'en'));
+    assert.match(prayerArtwork(card, 'en'), /viewBox="0 0 100 100"/);
+  }
+});

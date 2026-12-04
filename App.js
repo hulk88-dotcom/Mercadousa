@@ -18,6 +18,8 @@ import { landscapes } from './src/data/landscapes';
 import { categoryLabel, listingCategories } from './src/data/categories.mjs';
 import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/data/featured.mjs';
 import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
+import { religiousImages } from './src/data/religiousImages';
+import { prayerArtwork, prayerCards } from './src/data/prayers.mjs';
 import { conversationFields, reviewPayload, sellerProfileFields, formatSellerRegistrationDate } from './src/lib/releaseFeatures.mjs';
 import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories];
@@ -75,7 +77,7 @@ function AccountInfo({user,say,onSaved}){
  try{const {data,error}=await supabase.auth.updateUser({data:Object.fromEntries(Object.entries(form).map(([k,v])=>[k,v.trim()]))});if(error)throw error;onSaved(data.user);}catch(e){Alert.alert(say('Error','Error'),e.message);}finally{setBusy(false);}
  }
  return <View style={{paddingBottom:30}}>
- <View style={{alignItems:'center',padding:18}}><AvatarArt user={user} size={76} square/><Text style={styles.profileName}>{form.display_name||say('Mi cuenta','My account')}</Text><Text style={styles.muted}>{say('Miembro de MercadoUSA','MercadoUSA member')}</Text></View>
+ <View style={{alignItems:'center',padding:18}}><AvatarArt language={say('es','en')} user={user} size={76} square/><Text style={styles.profileName}>{form.display_name||say('Mi cuenta','My account')}</Text><Text style={styles.muted}>{say('Miembro de MercadoUSA','MercadoUSA member')}</Text></View>
  <Text style={styles.fieldLabel}>{say('Correo electrónico','Email address')}</Text><View style={[styles.fieldInput,{borderColor:COLORS.green}]}><Text style={{color:COLORS.navy}}>{user?.email||''}</Text></View>
  <Text style={styles.muted}>{say('Correo de acceso (solo lectura)','Sign-in email (read only)')}</Text>
  {fields.map(([key,es,en])=><Field key={key} goldOutline label={say(es+' (opcional)',en+' (optional)')} value={form[key]} onChangeText={value=>setForm(prev=>({...prev,[key]:value}))} keyboardType={key==='contact_phone'?'phone-pad':key==='zip'?'number-pad':'default'} multiline={key==='bio'}/>)}
@@ -167,7 +169,12 @@ function Marketplace() {
     setNoticeOpen(false);setSelected(null);setDraft('');setTab('messages');setThread(m.conversation);
   }
   const [thread,setThread]=useState(null);
-  const [messages,setMessages]=useState([]);
+  const [messageResult,setMessageResult]=useState(null);
+  const messages=messageResult?.threadId===thread?.id && messageResult?.userId===user?.id
+    ? messageResult?.rows || [] : [];
+  const messageRequest=useRef(0);
+  const currentThreadId=useRef(null);
+  currentThreadId.current=thread?.id;
   const [draft,setDraft]=useState('');
   const [editing,setEditing]=useState(null);
   const [zip,setZip]=useState('');
@@ -203,7 +210,7 @@ function Marketplace() {
     }
   }
   function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
-  async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select(conversationFields).order('created_at',{ascending:false});if(error)Alert.alert('Error',error.message);else setThreads(data||[]);}
+  async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select(conversationFields).order('created_at',{ascending:false});if(currentUserId.current!==user.id)return;if(error)Alert.alert(t.error,error.message);else setThreads(data||[]);}
   async function openThread(item, initialDraft = '') {
     if (!user) {
       setSelected(null);
@@ -229,11 +236,54 @@ function Marketplace() {
     setTab('messages');
     setThread(conversation);
   }
-  async function refreshMessages(){if(!thread)return;const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',thread.id).order('created_at');if(!error)setMessages(data||[]);}
-  async function sendMessage(){if(!draft.trim()||!thread||!user||busy)return;setBusy(true);try{const {error}=await supabase.from('messages').insert({conversation_id:thread.id,sender_id:user.id,body:draft.trim()});if(error)throw error;setDraft('');await refreshMessages();}catch(e){Alert.alert('Error',e.message);}finally{setBusy(false);}}
-  useEffect(()=>{if(tab==='messages'&&user)loadThreads();},[tab,user]);
-  useEffect(()=>{setMessages([]);if(!thread)return;refreshMessages();const timer=setInterval(refreshMessages,4000);return()=>clearInterval(timer);},[thread]);
-  useEffect(()=>{setThread(null);setDraft('');setThreads([]);setFavorites([]);if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>setFavorites((data||[]).map(x=>x.listing_id)));},[user?.id]);
+  async function refreshMessages() {
+    if (!thread || !user) return;
+    const threadId = thread.id;
+    const userId = user.id;
+    const request = ++messageRequest.current;
+    const { data, error } = await supabase.from('messages').select('*')
+      .eq('conversation_id', threadId).order('created_at').order('id');
+    if (!error && request === messageRequest.current && currentUserId.current === userId &&
+        currentThreadId.current === threadId) {
+      setMessageResult({ threadId, userId, rows: data || [] });
+    }
+  }
+  async function sendMessage() {
+    if (!draft.trim() || !thread || !user || busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('messages').insert({
+        conversation_id: thread.id, sender_id: user.id, body: draft.trim(),
+      });
+      if (error) throw error;
+      if (currentUserId.current === user.id && currentThreadId.current === thread.id) {
+        setDraft(current => current === draft ? '' : current);
+        refreshMessages().catch(() => {});
+      }
+    } catch (error) {
+      Alert.alert(t.error, error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(()=>{if(tab==='messages'&&user)loadThreads();},[tab,user?.id]);
+  useEffect(() => {
+    setMessageResult(null);
+    if (!thread || !user) return;
+    const poll = () => refreshMessages().catch(() => {});
+    poll();
+    const timer = setInterval(poll, 4000);
+    return () => {
+      ++messageRequest.current;
+      clearInterval(timer);
+    };
+  }, [thread?.id, user?.id]);
+  useEffect(()=>{
+    setThread(null);setDraft('');setThreads([]);setFavorites([]);
+    if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>{
+      if (currentUserId.current === user.id) setFavorites((data||[]).map(x=>x.listing_id));
+    });
+  },[user?.id]);
   async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
   function editListing(item){setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
@@ -298,6 +348,7 @@ const [newPassword, setNewPassword] = useState('');
   const [avatarPreview,setAvatarPreview]=useState(false);
   const avatarWindow=useWindowDimensions();
   const [avatarGroup,setAvatarGroup]=useState('religious');
+  const avatarSaving=useRef(false);
   const chatScroll=useRef(null);
   const [chatProfile,setChatProfile]=useState(null);
   const chatPeerId=thread&&user?(thread.buyer_id===user.id?thread.seller_id:thread.seller_id===user.id?thread.buyer_id:null):null;
@@ -318,15 +369,28 @@ const [newPassword, setNewPassword] = useState('');
   },[chatPeerId,tab]);
   async function choosePreset(id) {
     if(!user) return setAuthOpen(true);
-    const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:id,avatar_url:null}});
-    if(error) return Alert.alert(say('Error','Error'),error.message);
-    setUser(data.user);setAvatarOpen(false);
+    if(avatarSaving.current) return;
+    avatarSaving.current=true;
+    try {
+      const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:id,avatar_url:null}});
+      if(error) throw error;
+      if(currentUserId.current===user.id){
+        setUser(data.user);
+        setAvatarOpen(false);
+      }
+    } catch(error) {
+      Alert.alert(t.error,error.message);
+    } finally {
+      avatarSaving.current=false;
+    }
   }
   async function changeAvatar() {
     if (!user) return setAuthOpen(true);
+    if (avatarSaving.current) return;
+    avatarSaving.current=true;
     try {
       const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:ImagePicker.MediaTypeOptions.Images,allowsEditing:false,quality:0.5,base64:true});
-      if(result.canceled)return;
+      if(result.canceled || currentUserId.current!==user.id)return;
       const asset=result.assets?.[0];
       if(!asset?.base64)throw new Error('No image data');
       const path=user.id+'/avatar-'+Date.now()+'.jpg';
@@ -334,10 +398,15 @@ const [newPassword, setNewPassword] = useState('');
       const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
       if(error)throw error;
       const {data}=supabase.storage.from('Listing-photos').getPublicUrl(path);
+      if(currentUserId.current!==user.id)return;
       const {data:updated,error:authError}=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl,avatar_preset:null}});
       if(authError)throw authError;
-      setUser(updated.user);setAvatarOpen(false);
+      if(currentUserId.current===user.id){
+        setUser(updated.user);
+        setAvatarOpen(false);
+      }
     } catch(e){Alert.alert(say('Error de fotografía','Photo error'),e.message);}
+    finally{avatarSaving.current=false;}
   }
   async function pickImage() {
     try {
@@ -624,7 +693,7 @@ image_urls: imageUrls, ...coords
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel={t.profile} onPress={() => setTab('profile')}>
-          <AvatarArt user={user} size={36} square/>
+          <AvatarArt language={language} user={user} size={36} square/>
         </TouchableOpacity>
       </View>
     </View>
@@ -657,14 +726,14 @@ image_urls: imageUrls, ...coords
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
   <TouchableOpacity onPress={()=>{setDraft('');setThread(null);}}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
   {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8}}>
-    <AvatarArt user={{user_metadata:chatPeer||{}}} size={42} square/>
+    <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={42} square/>
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:'#fff',fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.muted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
   </TouchableOpacity>}
   {thread.listing && <View style={[styles.meetup, {marginVertical: 8}]}>
     <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:64,height:64,borderRadius:8,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
     <Text numberOfLines={2} style={[styles.meetTitle,{flex:1}]}>{thread.listing.title}</Text>
   </View>}
-  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
+  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} onOpen={()=>setThread(c)}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
@@ -674,7 +743,7 @@ image_urls: imageUrls, ...coords
           <View style={styles.profileBox}>
             <View style={{alignItems:'center',marginBottom:12}}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ampliar foto de perfil','Enlarge profile photo')} onPress={()=>user?setAvatarPreview(true):setAuthOpen(true)}>
-                <AvatarArt user={user} size={96} square/>
+                <AvatarArt language={language} user={user} size={96} square/>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" onPress={()=>user?setAvatarOpen(true):setAuthOpen(true)} style={{paddingVertical:8}}>
                 <Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Cambiar foto de perfil','Change profile photo')}</Text>
@@ -684,7 +753,7 @@ image_urls: imageUrls, ...coords
               <SafeAreaView style={{flex:1,backgroundColor:'#000'}}>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setAvatarPreview(false)} style={{alignSelf:'flex-end',padding:18}}><Text style={{color:'#fff',fontSize:32}}>×</Text></TouchableOpacity>
                 <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
-                  <AvatarArt user={user} square size={Math.max(96,Math.min(avatarWindow.width-24,avatarWindow.height-120))}/>
+                  <AvatarArt user={user} square language={language} size={Math.max(96,Math.min(avatarWindow.width-24,avatarWindow.height-120))}/>
                 </View>
               </SafeAreaView>
             </Modal>
@@ -692,14 +761,30 @@ image_urls: imageUrls, ...coords
               <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:16,paddingVertical:32}}>
                 <View style={{flex:1,backgroundColor:'#202020',borderRadius:20,padding:14,overflow:'hidden'}}>
                   <Text style={{color:'#fff',fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
-                  <View style={{flexDirection:'row',gap:8,marginBottom:12}}>{['religious','landscape'].map(g=><TouchableOpacity key={g} onPress={()=>setAvatarGroup(g)} style={{flex:1,padding:12,borderRadius:10,backgroundColor:avatarGroup===g?COLORS.green:'#333'}}><Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===g?'#111':'#fff'}}>{g==='religious'?say('Religiosas','Religious'):say('Paisajes','Landscapes')}</Text></TouchableOpacity>)}</View>
-<ScrollView key={avatarGroup} style={{flex:1}} contentContainerStyle={{paddingBottom:16}} showsVerticalScrollIndicator>
-{avatarGroup==='religious'?<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
-                    {AVATAR_PRESETS.map(p=><TouchableOpacity key={p.id} onPress={()=>choosePreset(p.id)} style={{width:'48%',alignItems:'center',padding:10,marginBottom:8}}><AvatarArt preset={p.id} size={96} square/><Text style={{color:'#fff',textAlign:'center',marginTop:6}}>{say(p.es,p.en)}</Text></TouchableOpacity>)}
-                  </View>:<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
-                  {landscapes.map(p=><TouchableOpacity key={p.id} style={{width:'48%',alignItems:'center',padding:8,marginBottom:8}} onPress={()=>choosePreset('landscape-'+p.id)} accessibilityRole="button" accessibilityLabel={say(p.es,p.en)}><AvatarArt preset={'landscape-'+p.id} size={96}/></TouchableOpacity>)}
-                  <TouchableOpacity style={{width:'100%',padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}><Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text></TouchableOpacity>
-                  </View>}
+                  <View style={{flexDirection:'row',gap:8,marginBottom:12}}>
+                    {[
+                      ['religious',say('Religiosas','Religious')],
+                      ['prayers',say('Oraciones','Prayers')],
+                      ['landscape',say('Paisajes','Landscapes')],
+                    ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
+                      accessibilityState={{selected:avatarGroup===group}} onPress={()=>setAvatarGroup(group)}
+                      style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:avatarGroup===group?COLORS.green:'#333'}}>
+                      <Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===group?'#111':'#fff'}}>{label}</Text>
+                    </TouchableOpacity>)}
+                  </View>
+                  <ScrollView key={avatarGroup} style={{flex:1}} contentContainerStyle={{paddingBottom:16}}>
+                    {avatarGroup==='religious' && <AvatarChoices entries={religiousPresets} onChoose={choosePreset} language={language}/>}
+                    {avatarGroup==='prayers' && <>
+                      <AvatarChoices entries={prayerCards} onChoose={choosePreset} language={language}/>
+                      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos','Bible verses')}</Text>
+                      <AvatarChoices entries={versePresets} onChoose={choosePreset} language={language}/>
+                    </>}
+                    {avatarGroup==='landscape' && <>
+                      <AvatarChoices entries={landscapePresets} onChoose={choosePreset} language={language}/>
+                      <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}>
+                        <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
+                      </TouchableOpacity>
+                    </>}
                   </ScrollView>
                   <TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
                   <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:16,alignItems:'center'}}><Text style={{color:'#fff'}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
@@ -797,7 +882,7 @@ image_urls: imageUrls, ...coords
               </TouchableOpacity>
             ))}
           </>}
-          {(profilePage==='active'||profilePage==='sold')&&<OwnListings user={user} status={profilePage} say={say} onSelect={item=>{setProfilePage(null);setSelected(item);}}/>}
+          {user&&(profilePage==='active'||profilePage==='sold')&&<OwnListings key={user.id+':'+profilePage} user={user} status={profilePage} say={say} onSelect={item=>{setProfilePage(null);setSelected(item);}}/>}
           {profilePage==='location'&&<>
             <Text style={styles.sectionTitle}>{say('Mi ubicación','My location')}</Text>
             {locationControls}
@@ -1016,30 +1101,53 @@ image_urls: imageUrls, ...coords
   );
 }
 
-const AVATAR_PRESETS=[
-{id:'jesus',es:'Jesucristo',en:'Jesus Christ',symbol:'✝'},
-{id:'guadalupe',es:'Virgen de Guadalupe',en:'Our Lady of Guadalupe',symbol:'✧'},
-{id:'michael',es:'San Miguel',en:'Saint Michael',symbol:'⚔'},
-{id:'cross',es:'Santa Cruz',en:'Holy Cross',symbol:'✝'},
-{id:'prayer',es:'Manos en oración',en:'Praying hands',symbol:'♧'},
-{"id":"ps23","es":"Salmo 23,1","en":"Psalm 23:1","symbol":"✝"},
-{"id":"phil413","es":"Filipenses 4,13","en":"Philippians 4:13","symbol":"✝"},
-{"id":"john146","es":"Juan 14,6","en":"John 14:6","symbol":"✝"},
-{"id":"ps912","es":"Salmo 91,2","en":"Psalm 91:2","symbol":"✝"},
-{"id":"luke137","es":"Lucas 1,37","en":"Luke 1:37","symbol":"✝"}
+const religiousPresets=[
+  {id:'jesus',es:'Jesucristo',en:'Jesus Christ'},
+  {id:'guadalupe',es:'Virgen de Guadalupe',en:'Our Lady of Guadalupe'},
+  {id:'michael',es:'San Miguel',en:'Saint Michael'},
+  {id:'cross',es:'Santa Cruz',en:'Holy Cross'},
+  {id:'prayer',es:'Manos en oración',en:'Praying hands'},
+  ...religiousImages,
 ];
+const versePresets=[
+  {id:'ps23',es:'Salmo 23,1',en:'Psalm 23:1'},
+  {id:'phil413',es:'Filipenses 4,13',en:'Philippians 4:13'},
+  {id:'john146',es:'Juan 14,6',en:'John 14:6'},
+  {id:'ps912',es:'Salmo 91,2',en:'Psalm 91:2'},
+  {id:'luke137',es:'Lucas 1,37',en:'Luke 1:37'},
+];
+const landscapePresets=landscapes.map(photo=>({...photo,id:'landscape-'+photo.id}));
 const AVATAR_ART={"jesus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><circle cx=\"50\" cy=\"32\" r=\"25\" fill=\"none\" stroke=\"#777\"/><path d=\"M20 96 Q23 64 39 62 L61 62 Q80 65 84 96\" fill=\"#aaa\"/><path d=\"M28 55 Q14 10 50 9 Q85 10 72 59 L61 67 L38 66Z\" fill=\"#333\"/><ellipse cx=\"50\" cy=\"39\" rx=\"19\" ry=\"25\" fill=\"#ddd\"/><path d=\"M31 43 Q35 69 50 72 Q65 69 69 43 Q59 60 50 55 Q41 60 31 43\" fill=\"#555\"/><path d=\"M37 35h8m10 0h8M50 36l-3 10 6 1\" stroke=\"#333\" fill=\"none\"/></svg>","guadalupe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><ellipse cx=\"50\" cy=\"50\" rx=\"43\" ry=\"48\" fill=\"#aaa\"/><path d=\"M50 5 Q18 30 12 94 H88 Q80 30 50 5\" fill=\"#444\"/><path d=\"M50 18 Q34 39 27 94 H73 Q65 39 50 18\" fill=\"#ddd\"/><ellipse cx=\"50\" cy=\"31\" rx=\"11\" ry=\"15\" fill=\"#eee\"/><path d=\"M39 52 L50 65 61 48 M50 65V83\" stroke=\"#555\" stroke-width=\"4\" fill=\"none\"/><path d=\"M22 45l4 4m48-4l4 4M20 70l4 4m52-4l4 4\" stroke=\"#fff\" stroke-width=\"2\"/></svg>","michael":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M44 45 Q5 5 5 50 Q10 80 40 70 M56 45 Q95 5 95 50 Q90 80 60 70\" fill=\"#bbb\" stroke=\"#555\"/><circle cx=\"50\" cy=\"22\" r=\"15\" fill=\"#ddd\" stroke=\"#555\"/><path d=\"M35 40H65L72 72 60 92H40L28 72Z\" fill=\"#777\" stroke=\"#222\"/><path d=\"M76 10L83 13 63 79 57 76Z\" fill=\"#333\"/><path d=\"M55 66L72 72\" stroke=\"#222\" stroke-width=\"5\"/></svg>","cross":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M42 8H58V34H84V50H58V92H42V50H16V34H42Z\" fill=\"#333\" stroke=\"#777\" stroke-width=\"2\"/></svg>","prayer":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M18 95L30 66 39 49 43 15 Q48 6 50 17 L50 53 57 66 43 95Z\" fill=\"#bbb\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M82 95L70 66 61 49 57 15 Q52 6 50 17 L50 53 43 66 57 95Z\" fill=\"#ddd\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M30 66Q50 92 70 66\" fill=\"none\" stroke=\"#333\" stroke-width=\"3\" stroke-dasharray=\"2 4\"/><path d=\"M50 83v14m-5-9h10\" stroke=\"#333\" stroke-width=\"2\"/></svg>"};
 Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">El Señor es</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">mi pastor,</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada me falta.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 23,1</text></svg>","phil413":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Todo lo puedo</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en aquel que</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">me fortalece.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Filipenses 4,13</text></svg>","john146":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Yo soy el camino,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">la verdad</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">y la vida.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Juan 14,6</text></svg>","ps912":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Dios mío,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en quien</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">confío.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 91,2</text></svg>","luke137":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Para Dios</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada es</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">imposible.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Lucas 1,37</text></svg>"});
 
-[{"id":"trust","es":"Jesús, en ti confío","en":"Jesus, I trust in You","symbol":"✝"},{"id":"peace","es":"Oración de paz","en":"Prayer for peace","symbol":"✝"},{"id":"mary","es":"Oración a María","en":"Prayer to Mary","symbol":"✝"},{"id":"faith","es":"Oración de fe","en":"Prayer of faith","symbol":"✝"},{"id":"thanks","es":"Acción de gracias","en":"Thanksgiving","symbol":"✝"}].forEach(p=>AVATAR_PRESETS.push(p));
-Object.assign(AVATAR_ART,{"trust":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 12v20m-8-12h16\" stroke=\"#eee\" stroke-width=\"2\"/><text x=\"50\" y=\"48\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">Jesús,</text><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">en ti confío.</text></svg>","peace":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 12v20m-8-12h16\" stroke=\"#eee\" stroke-width=\"2\"/><text x=\"50\" y=\"48\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">Señor, hazme</text><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">instrumento</text><text x=\"50\" y=\"74\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">de tu paz.</text></svg>","mary":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 12v20m-8-12h16\" stroke=\"#eee\" stroke-width=\"2\"/><text x=\"50\" y=\"48\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">Santa María,</text><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">ruega por</text><text x=\"50\" y=\"74\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">nosotros.</text></svg>","faith":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 12v20m-8-12h16\" stroke=\"#eee\" stroke-width=\"2\"/><text x=\"50\" y=\"48\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">Señor, aumenta</text><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">mi fe.</text></svg>","thanks":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 12v20m-8-12h16\" stroke=\"#eee\" stroke-width=\"2\"/><text x=\"50\" y=\"48\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">Gracias, Señor,</text><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">por tu amor</text><text x=\"50\" y=\"74\" text-anchor=\"middle\" font-size=\"9\" fill=\"#fff\">y misericordia.</text></svg>"});
-function AvatarArt({user,preset,size=72,square=false}){
- const id=preset||user?.user_metadata?.avatar_preset;
- const landscape=landscapes.find(x=>'landscape-'+x.id===id);
- const p=AVATAR_PRESETS.find(x=>x.id===id);
- return <View style={{width:size,height:size,borderRadius:square?5:size/2,backgroundColor:'#eee',borderWidth:1,borderColor:square?COLORS.green:'#888',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
- {landscape?<Image source={landscape.image} style={{width:size,height:size}}/>:p?<SvgXml xml={AVATAR_ART[p.id]} width={size} height={size}/>:user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:size,height:size}}/>:<Ionicons name="person" size={size*.5} color="#333"/>}
- </View>;
+function AvatarChoices({entries,onChoose,language}) {
+  return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
+    {entries.map(entry=>{
+      const label=entry[language];
+      return <TouchableOpacity key={entry.id} accessibilityRole="button" accessibilityLabel={label}
+        onPress={()=>onChoose(entry.id)} style={{width:'48%',alignItems:'center',padding:8,marginBottom:8}}>
+        <AvatarArt preset={entry.id} language={language} size={96} square/>
+        <Text style={{color:'#fff',textAlign:'center',marginTop:6}}>{label}</Text>
+      </TouchableOpacity>;
+    })}
+  </View>;
+}
+
+function AvatarArt({user,preset,size=72,square=false,language}) {
+  const id=preset||user?.user_metadata?.avatar_preset;
+  const image=religiousImages.find(entry=>entry.id===id)?.image
+    ?? landscapePresets.find(entry=>entry.id===id)?.image;
+  const prayer=prayerCards.find(card=>card.id===id);
+  const xml=prayer?prayerArtwork(prayer,language):Object.hasOwn(AVATAR_ART,id)?AVATAR_ART[id]:null;
+  const url=user?.user_metadata?.avatar_url;
+  const dimensions={width:size,height:size};
+  const source=image ?? (url?{uri:url}:null);
+  return <View style={{...dimensions,borderRadius:square?5:size/2,backgroundColor:'#eee',borderWidth:1,
+    borderColor:square?COLORS.green:'#888',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
+    {xml ? <SvgXml xml={xml} width={size} height={size}/> :
+      source ? <Image source={source} style={dimensions}/> :
+      <Ionicons name="person" size={size*.5} color="#333"/>}
+  </View>;
 }
 function SellerRegistrationDate({profile, say}) {
   const date = formatSellerRegistrationDate(profile?.created_at, say('es-US', 'en-US'));
@@ -1056,7 +1164,7 @@ function SellerSummary({sellerId,say,onOpen}) {
  return <View style={{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:16,padding:16,marginVertical:12}}>
  <Text style={styles.sectionTitle}>{say('Información del vendedor','Seller information')}</Text>
  <View style={{flexDirection:'row',alignItems:'center',gap:12,marginVertical:10}}>
- <AvatarArt user={{user_metadata:profile||{}}} size={64} square/>
+ <AvatarArt language={say('es','en')} user={{user_metadata:profile||{}}} size={64} square/>
  <View style={{flex:1}}><Text style={styles.meetTitle}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text>
  <Text style={{color:COLORS.green,fontSize:22}}>{'★'.repeat(Math.max(0,Math.min(5,Math.round(average))))}{'☆'.repeat(5-Math.max(0,Math.min(5,Math.round(average))))}</Text>
  <Text style={styles.muted}>{stats?(count?average.toFixed(1)+' / 5 · '+count+' '+say('valoraciones','reviews'):say('Sin valoraciones','No reviews yet')):say('Valoraciones no disponibles','Reviews unavailable')}</Text>
@@ -1132,7 +1240,7 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
       {error ? <TouchableOpacity onPress={() => { setError(''); setRevision(value => value + 1); }}><Text style={styles.bodyText}>{error} · {say('Reintentar', 'Retry')}</Text></TouchableOpacity> : !info ?
         <Text style={styles.bodyText}>{say('Cargando…', 'Loading…')}</Text> : <>
         <View style={styles.profileBox}>
-          <AvatarArt user={{ user_metadata: profile }} square size={88} />
+          <AvatarArt language={say('es','en')} user={{ user_metadata: profile }} square size={88} />
           <Text style={styles.profileName}>{profile?.display_name || say('Miembro de MercadoUSA', 'MercadoUSA member')}</Text>
           {[profile?.city, profile?.state].some(Boolean) && <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>}
           <SellerRegistrationDate profile={profile} say={say} />
@@ -1170,11 +1278,43 @@ function ConversationCard({conversation,userId,say,onOpen}){
  const [profile,setProfile]=useState(null);
  useEffect(()=>{let active=true;setProfile(null);if(!peerId)return;async function load(){try{const {data,error}=await supabase.from('profiles').select(sellerProfileFields).eq('id',peerId).maybeSingle();if(active&&!error)setProfile(data);}catch{}}load();const timer=setInterval(load,10000);return()=>{active=false;clearInterval(timer);};},[peerId]);
  return <TouchableOpacity accessibilityRole="button" onPress={onOpen} style={[styles.profileBox,{flexDirection:'row',alignItems:'center',justifyContent:'flex-start',gap:12,padding:12}]}>
- <AvatarArt user={{user_metadata:profile||{}}} size={58} square/>
+ <AvatarArt language={say('es','en')} user={{user_metadata:profile||{}}} size={58} square/>
  <View style={{flex:1}}><Text numberOfLines={1} style={{color:COLORS.navy,fontSize:17,fontWeight:'700'}}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.green,fontSize:12,marginTop:3}}>{conversation.buyer_id===userId?say('Vendedor','Seller'):say('Comprador','Buyer')}</Text><Text numberOfLines={2} style={{color:COLORS.muted,marginTop:4}}>{conversation.listing?.title||say('Conversación','Conversation')}</Text></View>
  <ProductPhoto uri={conversation.listing?.image_urls?.[0]||conversation.listing?.image} style={{width:48,height:48,borderRadius:8}} label={say('Sin foto','No photo')}/><Text style={{color:COLORS.muted,fontSize:22}}>›</Text></TouchableOpacity>;
 }
-function OwnListings({user,status,say,onSelect}){const [rows,setRows]=useState([]);const [error,setError]=useState('');useEffect(()=>{if(!user)return;let active=true;supabase.from('listings').select('*').eq('seller_id',user.id).eq('status',status).then(r=>{if(active){setRows(r.data||[]);setError(r.error?.message||'');}});return()=>{active=false;};},[user?.id,status]);return <View>{error?<Text style={styles.bodyText}>{error}</Text>:rows.map(item=><TouchableOpacity key={item.id} accessibilityRole="button" style={[styles.profileBox,{flexDirection:'row',alignItems:'center',justifyContent:'flex-start',gap:14,padding:12}]} onPress={()=>onSelect(item)}><ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:76,height:76,borderRadius:10,backgroundColor:COLORS.bg}} label={say('Sin fotografía','No photo')}/><View style={{flex:1}}><Text numberOfLines={2} style={{color:COLORS.navy,fontWeight:'700',fontSize:16}}>{item.title}</Text><Text style={{color:COLORS.green,fontWeight:'700',fontSize:17,marginTop:4}}>{money(item.price)}</Text><Text style={{color:COLORS.muted,fontSize:12,marginTop:4}}>{say('Ver publicación','View listing')}</Text></View><Text style={{color:COLORS.muted,fontSize:24}}>›</Text></TouchableOpacity>)}{!rows.length&&!error&&<Text style={styles.bodyText}>{say('Sin publicaciones','No listings')}</Text>}</View>}
+function OwnListings({user,status,say,onSelect}) {
+  const [rows,setRows]=useState(null);
+  const [error,setError]=useState('');
+  const [attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    async function load() {
+      const {data,error}=await supabase.from('listings').select('*')
+        .eq('seller_id',user.id).eq('status',status).order('created_at',{ascending:false});
+      if(error) throw error;
+      if(active) setRows(data || []);
+    }
+    load().catch(failure=>{if(active) setError(failure.message);});
+    return ()=>{active=false;};
+  },[user.id,status,attempt]);
+  if(error) return <TouchableOpacity accessibilityRole="button" onPress={()=>{setError('');setAttempt(value=>value+1);}}>
+    <Text style={styles.bodyText}>{error} · {say('Reintentar','Retry')}</Text>
+  </TouchableOpacity>;
+  if(!rows) return <Text style={styles.bodyText}>{say('Cargando…','Loading…')}</Text>;
+  if(!rows.length) return <Text style={styles.bodyText}>{say('Sin publicaciones','No listings')}</Text>;
+  return <View>{rows.map(item=><TouchableOpacity key={item.id} accessibilityRole="button"
+    style={[styles.profileBox,{flexDirection:'row',alignItems:'center',justifyContent:'flex-start',gap:14,padding:12}]}
+    onPress={()=>onSelect(item)}>
+    <ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:76,height:76,borderRadius:10,backgroundColor:COLORS.bg}}
+      label={say('Sin fotografía','No photo')}/>
+    <View style={{flex:1}}>
+      <Text numberOfLines={2} style={{color:COLORS.navy,fontWeight:'700',fontSize:16}}>{item.title}</Text>
+      <Text style={{color:COLORS.green,fontWeight:'700',fontSize:17,marginTop:4}}>{money(item.price)}</Text>
+      <Text style={{color:COLORS.muted,fontSize:12,marginTop:4}}>{say('Ver publicación','View listing')}</Text>
+    </View>
+    <Text style={{color:COLORS.muted,fontSize:24}}>›</Text>
+  </TouchableOpacity>)}</View>;
+}
 function ProductPhoto({uri,style,resizeMode='cover',label}) { const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
 function Tab({icon,label,active,onPress}) {
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;

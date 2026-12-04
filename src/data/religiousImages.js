@@ -1,0 +1,17 @@
+export const religiousImages = [
+  { id: 'dove', es: 'Paloma de la paz', en: 'Dove of peace', image: require('../../assets/religious/dove.jpg') },
+  { id: 'bible', es: 'Biblia abierta', en: 'Open Bible', image: require('../../assets/religious/bible.jpg') },
+  { id: 'rosary', es: 'Rosario', en: 'Rosary', image: require('../../assets/religious/rosary.jpg') },
+  { id: 'paschal-candle', es: 'Cirio pascual', en: 'Paschal candle', image: require('../../assets/religious/paschal-candle.jpg') },
+  { id: 'chalice', es: 'Cáliz y hostia', en: 'Chalice and host', image: require('../../assets/religious/chalice.jpg') },
+  { id: 'sacred-heart', es: 'Sagrado Corazón de Jesús', en: 'Sacred Heart of Jesus', image: require('../../assets/religious/sacred-heart.jpg') },
+  { id: 'immaculate-heart', es: 'Inmaculado Corazón de María', en: 'Immaculate Heart of Mary', image: require('../../assets/religious/immaculate-heart.jpg') },
+  { id: 'lamb', es: 'Cordero de Dios', en: 'Lamb of God', image: require('../../assets/religious/lamb.jpg') },
+  { id: 'joseph', es: 'San José', en: 'Saint Joseph', image: require('../../assets/religious/joseph.jpg') },
+  { id: 'francis', es: 'San Francisco de Asís', en: 'Saint Francis of Assisi', image: require('../../assets/religious/francis.jpg') },
+  { id: 'bethlehem-star', es: 'Estrella de Belén', en: 'Star of Bethlehem', image: require('../../assets/religious/bethlehem-star.jpg') },
+  { id: 'church', es: 'Iglesia', en: 'Church', image: require('../../assets/religious/church.jpg') },
+  { id: 'baptism', es: 'Concha bautismal', en: 'Baptismal shell', image: require('../../assets/religious/baptism.jpg') },
+  { id: 'anchor', es: 'Ancla de la esperanza', en: 'Anchor of hope', image: require('../../assets/religious/anchor.jpg') },
+  { id: 'olive', es: 'Rama de olivo', en: 'Olive branch', image: require('../../assets/religious/olive.jpg') },
+];
