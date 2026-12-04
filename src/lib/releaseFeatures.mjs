@@ -13,3 +13,18 @@ export function messageChannel({ sound, vibration }) {
   return sound && vibration ? 'mercadousa-messages' :
     `mercadousa-messages-${sound ? 'sound' : 'silent'}-${vibration ? 'vibrate' : 'still'}`;
 }
+
+
+export const sellerProfileFields = 'display_name,avatar_url,avatar_preset,city,state,created_at';
+
+export function formatSellerRegistrationDate(value, locale) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}

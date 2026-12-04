@@ -6,7 +6,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet,
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
-const glyphs={'home-outline':'⌂','heart-outline':'♡','heart':'♥','person-outline':'♙','person':'♙','add':'+','chatbubble-ellipses-outline':'☏','search':'⌕','close-circle':'×','close':'×','location-outline':'⌖','arrow-back':'‹','people-outline':'♧','image-outline':'▧'};
+const glyphs={'home-outline':'⌂','heart-outline':'♡','heart':'♥','person-outline':'♙','person':'♙','add':'+','chatbubble-ellipses-outline':'☏','search':'⌕','close-circle':'×','close':'×','location-outline':'⌖','arrow-back':'‹','people-outline':'♧','image-outline':'▧','send':'➤'};
 return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:size+5,textAlign:'center',fontWeight:'600'}}>{glyphs[name]||'•'}</Text>;
 }
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
@@ -18,7 +18,7 @@ import { landscapes } from './src/data/landscapes';
 import { categoryLabel, listingCategories } from './src/data/categories.mjs';
 import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/data/featured.mjs';
 import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
-import { conversationFields, reviewPayload } from './src/lib/releaseFeatures.mjs';
+import { conversationFields, reviewPayload, sellerProfileFields, formatSellerRegistrationDate } from './src/lib/releaseFeatures.mjs';
 import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories];
 const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
@@ -980,12 +980,17 @@ function AvatarArt({user,preset,size=72,square=false}){
  {landscape?<Image source={landscape.image} style={{width:size,height:size}}/>:p?<SvgXml xml={AVATAR_ART[p.id]} width={size} height={size}/>:user?.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:size,height:size}}/>:<Ionicons name="person" size={size*.5} color="#333"/>}
  </View>;
 }
+function SellerRegistrationDate({profile, say}) {
+  const date = formatSellerRegistrationDate(profile?.created_at, say('es-US', 'en-US'));
+  return date ? <Text style={styles.muted}>{say(`Miembro desde ${date}`, `Member since ${date}`)}</Text> : null;
+}
+
 function SellerSummary({sellerId,say,onOpen}) {
  const [profile,setProfile]=useState(null);
  const [stats,setStats]=useState(null);
  const [failed,setFailed]=useState(false);
  useEffect(()=>{let active=true;setProfile(null);setStats(null);setFailed(false);
- Promise.all([supabase.from('profiles').select('display_name,avatar_url,avatar_preset,city,state').eq('id',sellerId).maybeSingle(),supabase.rpc('mercadousa_seller_stats',{target_seller:sellerId}).single()]).then(([p,t])=>{if(active){setProfile(p.data);setStats(t.data);setFailed(!!(p.error||t.error));}}).catch(()=>{if(active)setFailed(true);});return()=>{active=false;};},[sellerId]);
+ Promise.all([supabase.from('profiles').select(sellerProfileFields).eq('id',sellerId).maybeSingle(),supabase.rpc('mercadousa_seller_stats',{target_seller:sellerId}).single()]).then(([p,t])=>{if(active){setProfile(p.data);setStats(t.data);setFailed(!!(p.error||t.error));}}).catch(()=>{if(active)setFailed(true);});return()=>{active=false;};},[sellerId]);
  const count=Number(stats?.review_count||0), average=Number(stats?.average_rating||0);
  return <View style={{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:16,padding:16,marginVertical:12}}>
  <Text style={styles.sectionTitle}>{say('Información del vendedor','Seller information')}</Text>
@@ -994,7 +999,8 @@ function SellerSummary({sellerId,say,onOpen}) {
  <View style={{flex:1}}><Text style={styles.meetTitle}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text>
  <Text style={{color:COLORS.green,fontSize:22}}>{'★'.repeat(Math.max(0,Math.min(5,Math.round(average))))}{'☆'.repeat(5-Math.max(0,Math.min(5,Math.round(average))))}</Text>
  <Text style={styles.muted}>{stats?(count?average.toFixed(1)+' / 5 · '+count+' '+say('valoraciones','reviews'):say('Sin valoraciones','No reviews yet')):say('Valoraciones no disponibles','Reviews unavailable')}</Text>
- <Text style={styles.muted}>{[profile?.city,profile?.state].filter(Boolean).join(', ')}</Text>
+ {[profile?.city, profile?.state].some(Boolean) && <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>}
+ <SellerRegistrationDate profile={profile} say={say}/>
  {stats&&<Text style={styles.bodyText}>{stats.follower_count} {say('seguidores','followers')}</Text>}</View></View>
  {failed&&<Text style={styles.muted}>{say('No se pudo cargar toda la información','Could not load all information')}</Text>}
  <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={onOpen}><Text style={styles.primaryText}>{say('Ver perfil del vendedor','View seller profile')}</Text></TouchableOpacity>
@@ -1013,7 +1019,7 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
     let active = true;
     async function load() {
       const [profile, summary, reviews] = await Promise.all([
-        supabase.from('profiles').select('display_name, avatar_url, avatar_preset, city, state').eq('id', sellerId).maybeSingle(),
+        supabase.from('profiles').select(sellerProfileFields).eq('id', sellerId).maybeSingle(),
         supabase.rpc('mercadousa_seller_stats', { target_seller: sellerId }).single(),
         supabase.from('seller_reviews').select('reviewer_id,rating,comment,author:profiles!seller_reviews_reviewer_id_fkey(display_name)')
           .eq('seller_id', sellerId).order('created_at', { ascending: false }).limit(50),
@@ -1058,7 +1064,8 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
         <View style={styles.profileBox}>
           <AvatarArt user={{ user_metadata: profile }} square size={88} />
           <Text style={styles.profileName}>{profile?.display_name || say('Miembro de MercadoUSA', 'MercadoUSA member')}</Text>
-          <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>
+          {[profile?.city, profile?.state].some(Boolean) && <Text style={styles.muted}>{[profile?.city, profile?.state].filter(Boolean).join(', ')}</Text>}
+          <SellerRegistrationDate profile={profile} say={say} />
           <Text style={styles.bodyText}>{summary.follower_count} {say('seguidores', 'followers')}</Text>
           {!own && profile && <TouchableOpacity accessibilityRole="button" disabled={pending} style={styles.primaryButton} onPress={() => save(() =>
             summary.following ? supabase.from('seller_follows').delete().eq('seller_id', sellerId).eq('follower_id', viewerId) :

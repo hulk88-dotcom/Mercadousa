@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 10', () => {
+test('Android keeps the existing package ID and advances to versionCode 11', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.2.0');
+  assert.equal(expo.version, '1.2.1');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 10);
+  assert.equal(expo.android.versionCode, 11);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -86,4 +86,14 @@ test('conversation queries load the associated listing title and photos', async 
   assert.match(conversationFields, /listing:listings\(title,image_urls\)/);
   const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
   assert.match(app, /<ProductPhoto uri=\{thread\.listing\.image_urls/);
+});
+
+test('seller registration dates use the persisted timestamp in both languages', async () => {
+  const { formatSellerRegistrationDate, sellerProfileFields } = await import('../src/lib/releaseFeatures.mjs');
+  assert.ok(sellerProfileFields.split(',').includes('created_at'));
+  const timestamp = '2024-01-02T00:30:00Z';
+  assert.equal(formatSellerRegistrationDate(timestamp, 'en-US'), 'January 2, 2024');
+  assert.equal(formatSellerRegistrationDate(timestamp, 'es-US'), '2 de enero de 2024');
+  assert.equal(formatSellerRegistrationDate(null, 'en-US'), null);
+  assert.equal(formatSellerRegistrationDate('invalid', 'en-US'), null);
 });
