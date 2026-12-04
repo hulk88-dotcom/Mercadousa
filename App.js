@@ -735,7 +735,7 @@ image_urls: imageUrls, ...coords
   </View>}
   <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
-  </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} onOpen={()=>setThread(c)}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
+  </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' ? (
         <ScrollView contentContainerStyle={styles.page}>
@@ -1273,14 +1273,21 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
   </SafeAreaView>;
 }
 
-function ConversationCard({conversation,userId,say,onOpen}){
+function ConversationCard({conversation,userId,say,onOpen,unread=0}){
  const peerId=conversation.buyer_id===userId?conversation.seller_id:conversation.seller_id===userId?conversation.buyer_id:null;
  const [profile,setProfile]=useState(null);
- useEffect(()=>{let active=true;setProfile(null);if(!peerId)return;async function load(){try{const {data,error}=await supabase.from('profiles').select(sellerProfileFields).eq('id',peerId).maybeSingle();if(active&&!error)setProfile(data);}catch{}}load();const timer=setInterval(load,10000);return()=>{active=false;clearInterval(timer);};},[peerId]);
- return <TouchableOpacity accessibilityRole="button" onPress={onOpen} style={[styles.profileBox,{flexDirection:'row',alignItems:'center',justifyContent:'flex-start',gap:12,padding:12}]}>
+ const [latest,setLatest]=useState(null);
+ useEffect(()=>{let active=true;setProfile(null);setLatest(null);if(!peerId)return;async function load(){try{
+ const [p,m]=await Promise.all([supabase.from('profiles').select(sellerProfileFields).eq('id',peerId).maybeSingle(),supabase.from('messages').select('id,body,created_at,sender_id').eq('conversation_id',conversation.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle()]);
+ if(active&&!p.error)setProfile(p.data);if(active&&!m.error)setLatest(m.data);
+ }catch{}}load();const timer=setInterval(load,5000);return()=>{active=false;clearInterval(timer);};},[peerId,conversation.id,userId]);
+ return <TouchableOpacity accessibilityRole="button" onPress={onOpen} style={{backgroundColor:COLORS.white,borderColor:COLORS.line,borderWidth:1,borderRadius:16,marginVertical:6,padding:12,flexDirection:'row',alignItems:'center',gap:12}}>
  <AvatarArt language={say('es','en')} user={{user_metadata:profile||{}}} size={58} square/>
- <View style={{flex:1}}><Text numberOfLines={1} style={{color:COLORS.navy,fontSize:17,fontWeight:'700'}}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.green,fontSize:12,marginTop:3}}>{conversation.buyer_id===userId?say('Vendedor','Seller'):say('Comprador','Buyer')}</Text><Text numberOfLines={2} style={{color:COLORS.muted,marginTop:4}}>{conversation.listing?.title||say('Conversación','Conversation')}</Text></View>
- <ProductPhoto uri={conversation.listing?.image_urls?.[0]||conversation.listing?.image} style={{width:48,height:48,borderRadius:8}} label={say('Sin foto','No photo')}/><Text style={{color:COLORS.muted,fontSize:22}}>›</Text></TouchableOpacity>;
+ <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:COLORS.navy,fontSize:17,fontWeight:'700'}}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text>
+ <Text numberOfLines={1} style={{color:COLORS.green,fontSize:14,marginTop:3}}>{conversation.listing?.title||say('Conversación','Conversation')}</Text>
+ <Text numberOfLines={1} style={{color:COLORS.muted,fontSize:13,marginTop:4,fontWeight:unread?'700':'400'}}>{latest?(latest.sender_id===userId?say('Tú: ','You: '):'')+latest.body:say('Sin mensajes','No messages')}</Text></View>
+ <View style={{alignItems:'flex-end',gap:6}}>{latest?.created_at&&<Text style={{color:COLORS.muted,fontSize:11}}>{new Date(latest.created_at).toLocaleTimeString(say('es-US','en-US'),{hour:'numeric',minute:'2-digit'})}</Text>}{unread>0&&<View style={{backgroundColor:COLORS.green,borderRadius:12,minWidth:22,padding:4}}><Text style={{color:'#111',textAlign:'center',fontWeight:'700',fontSize:11}}>{unread>99?'99+':unread}</Text></View>}<Text style={{color:COLORS.green,fontSize:22}}>›</Text></View>
+ </TouchableOpacity>;
 }
 function OwnListings({user,status,say,onSelect}) {
   const [rows,setRows]=useState(null);
