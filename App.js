@@ -1042,7 +1042,16 @@ function SellerProfile({ sellerId, viewerId, say, onClose, onSignIn }) {
       }
     }
     load().catch(failure => { if (active) setError(failure.message); });
-    return () => { active = false; };
+    let refreshing=false;
+    const timer=setInterval(async()=>{
+      if(refreshing)return;
+      refreshing=true;
+      try {
+        const {data,error}=await supabase.from('profiles').select(sellerProfileFields).eq('id',sellerId).maybeSingle();
+        if(active&&!error&&data)setInfo(previous=>previous?{...previous,profile:data}:previous);
+      } catch {} finally {refreshing=false;}
+    },10000);
+    return () => { active = false; clearInterval(timer); };
   }, [sellerId, viewerId, revision]);
 
   async function save(action) {
