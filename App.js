@@ -1,7 +1,7 @@
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking, Share } from 'react-native';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform, Linking, Share, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -19,6 +19,30 @@ const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
 
 export default function App() { return <SafeAreaProvider><Marketplace /></SafeAreaProvider>; }
+
+function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
+ const {width,height}=useWindowDimensions();
+ const [index,setIndex]=useState(initialIndex);
+ const [zoom,setZoom]=useState(1);
+ const [offset,setOffset]=useState({x:0,y:0});
+ const gesture=useRef(null);
+ const scroll=useRef(null);
+ const distance=t=>Math.hypot(t[0].pageX-t[1].pageX,t[0].pageY-t[1].pageY);
+ const reset=()=>{setZoom(1);setOffset({x:0,y:0});gesture.current=null;};
+ return <SafeAreaView style={{flex:1,backgroundColor:'#000'}}>
+ <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:20,height:54}}>
+ <Text style={{color:'#fff',fontSize:16}}>{index+1} / {photos.length}</Text>
+ <TouchableOpacity accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={{padding:8}}><Text style={{color:'#fff',fontSize:32}}>×</Text></TouchableOpacity>
+ </View>
+ <ScrollView ref={scroll} horizontal pagingEnabled scrollEnabled={zoom<=1} showsHorizontalScrollIndicator={false} contentOffset={{x:initialIndex*width,y:0}} onMomentumScrollEnd={e=>{setIndex(Math.max(0,Math.min(photos.length-1,Math.round(e.nativeEvent.contentOffset.x/width))));reset();}} style={{flex:1}}>
+ {photos.map((uri,i)=><View key={i} style={{width,flex:1,overflow:'hidden',justifyContent:'center'}} onStartShouldSetResponder={e=>e.nativeEvent.touches.length>1} onMoveShouldSetResponderCapture={e=>e.nativeEvent.touches.length>1||zoom>1} onResponderTerminationRequest={()=>false} onResponderGrant={e=>{const t=e.nativeEvent.touches;gesture.current={distance:t.length>1?distance(t):0,zoom,x:t[0]?.pageX,y:t[0]?.pageY,offset};}} onResponderMove={e=>{const t=e.nativeEvent.touches,g=gesture.current;if(!g||!t.length)return;if(t.length>1){if(!g.distance){g.distance=distance(t);g.zoom=zoom;}const z=Math.max(1,Math.min(4,g.zoom*distance(t)/Math.max(1,g.distance)));setZoom(z);if(z===1)setOffset({x:0,y:0});}else if(zoom>1&&!g.distance){setOffset({x:Math.max(-width*(zoom-1)/2,Math.min(width*(zoom-1)/2,g.offset.x+t[0].pageX-g.x)),y:Math.max(-height*(zoom-1)/2,Math.min(height*(zoom-1)/2,g.offset.y+t[0].pageY-g.y))});}}} onResponderRelease={()=>{gesture.current=null;}} onResponderTerminate={()=>{gesture.current=null;}}>
+ <Image source={{uri}} resizeMode="contain" style={{width,height:'100%',transform:i===index?[{translateX:offset.x},{translateY:offset.y},{scale:zoom}]:[]}}/>
+ </View>)}
+ </ScrollView>
+ {zoom>1&&<TouchableOpacity onPress={reset} style={{alignSelf:'center',padding:12}}><Text style={{color:'#D4AF37'}}>1×</Text></TouchableOpacity>}
+ </SafeAreaView>;
+}
+
 function Marketplace() {
   const [language, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
@@ -33,6 +57,8 @@ function Marketplace() {
   const [favorites, setFavorites] = useState([]);
   const [listings, setListings] = useState(seedListings);
   const [selected, setSelected] = useState(null);
+  const [photoIndex,setPhotoIndex]=useState(null);
+  useEffect(()=>{setPhotoIndex(null);},[selected?.id]);
   const [threads,setThreads]=useState([]);
   const [thread,setThread]=useState(null);
   const [messages,setMessages]=useState([]);
@@ -591,10 +617,10 @@ image_urls: imageUrls, ...coords
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>
 
-      <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
-        {selected && <SafeAreaView style={styles.modalSafe}>
+      <Modal visible={!!selected} animationType="slide" onRequestClose={() => photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
+        {selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/>)}</ScrollView>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><TouchableOpacity key={i} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={say("Ampliar fotografía","Enlarge photo")} onPress={()=>uri&&setPhotoIndex(i)}><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/></TouchableOpacity>)}</ScrollView>
             <View style={styles.detailContent}>
               <TouchableOpacity style={styles.closeButton} onPress={() => setSelected(null)}><Ionicons name="close" size={24} color={COLORS.navy}/></TouchableOpacity>
               <Text style={styles.detailPrice}>{(Number(selected.price)===0?say('GRATIS','FREE'):money(selected.price))}</Text>
@@ -615,7 +641,7 @@ image_urls: imageUrls, ...coords
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
             </View>
           </ScrollView>
-        </SafeAreaView>}
+        </SafeAreaView>)}
       </Modal>
 
       <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
