@@ -289,6 +289,23 @@ const [newPassword, setNewPassword] = useState('');
   const avatarWindow=useWindowDimensions();
   const [avatarGroup,setAvatarGroup]=useState('religious');
   const chatScroll=useRef(null);
+  const [chatProfile,setChatProfile]=useState(null);
+  const chatPeerId=thread&&user?(thread.buyer_id===user.id?thread.seller_id:thread.seller_id===user.id?thread.buyer_id:null):null;
+  const chatPeer=chatProfile?.id===chatPeerId?chatProfile:null;
+  useEffect(()=>{
+    setChatProfile(null);
+    if(!chatPeerId||tab!=='messages')return;
+    let active=true,busy=false;
+    async function loadPeer(){
+      if(busy)return;busy=true;
+      try{
+        const {data,error}=await supabase.from('profiles').select(sellerProfileFields).eq('id',chatPeerId).maybeSingle();
+        if(active&&!error&&data)setChatProfile({...data,id:chatPeerId});
+      }catch{}finally{busy=false;}
+    }
+    loadPeer();const timer=setInterval(loadPeer,10000);
+    return()=>{active=false;clearInterval(timer);};
+  },[chatPeerId,tab]);
   async function choosePreset(id) {
     if(!user) return setAuthOpen(true);
     const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:id,avatar_url:null}});
@@ -629,11 +646,15 @@ image_urls: imageUrls, ...coords
   <Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
   <TouchableOpacity onPress={()=>{setDraft('');setThread(null);}}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
+  {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8}}>
+    <AvatarArt user={{user_metadata:chatPeer||{}}} size={42} square/>
+    <View style={{flex:1}}><Text numberOfLines={1} style={{color:'#fff',fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.muted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
+  </TouchableOpacity>}
   {thread.listing && <View style={[styles.meetup, {marginVertical: 8}]}>
     <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:64,height:64,borderRadius:8,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
     <Text numberOfLines={2} style={[styles.meetTitle,{flex:1}]}>{thread.listing.title}</Text>
   </View>}
-  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{alignSelf:own?'flex-end':'flex-start',maxWidth:'85%',padding:13,marginVertical:5,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>})}</ScrollView>
+  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View></View>})}</ScrollView>
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><TouchableOpacity key={c.id} style={styles.profileBox} onPress={()=>setThread(c)}><Text style={styles.bodyText}>{c.listing?.title||say('Conversación','Conversation')}</Text></TouchableOpacity>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
