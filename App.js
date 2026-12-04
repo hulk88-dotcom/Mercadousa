@@ -729,10 +729,7 @@ image_urls: imageUrls, ...coords
     <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={34} square/>
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:'#fff',fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.muted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
   </TouchableOpacity>}
-  {thread.listing && <View style={[styles.meetup, {marginVertical:4,padding:6,gap:8,minHeight:0}]}>
-    <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:36,height:36,borderRadius:6,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
-    <Text numberOfLines={1} style={[styles.meetTitle,{flex:1,fontSize:14}]}>{thread.listing.title}</Text>
-  </View>}
+  {thread.listing && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
   <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
@@ -1276,6 +1273,18 @@ function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn 
       </>}
     </ScrollView>
   </SafeAreaView>;
+}
+
+function ChatListingCard({thread,say,onOpen}){
+ const [listing,setListing]=useState(null);
+ const [loading,setLoading]=useState(false);
+ useEffect(()=>{let active=true;setListing(null);supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle().then(({data,error})=>{if(active&&!error)setListing(data);}).catch(()=>{});return()=>{active=false;};},[thread.listing_id]);
+ const item=listing||thread.listing;
+ async function open(){if(loading)return;setLoading(true);try{const {data,error}=await supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle();if(error||!data)throw new Error(say('Publicación no disponible','Listing unavailable'));onOpen(data);}catch(e){Alert.alert(say('Aviso','Notice'),e.message);}finally{setLoading(false);}}
+ return <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:'#191919',borderWidth:1,borderColor:COLORS.green,borderRadius:12,padding:6,marginVertical:5}}>
+ <ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:44,height:44,borderRadius:7,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
+ <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:COLORS.navy,fontSize:15,fontWeight:'800'}}>{item.title}</Text>{item.price!=null&&<Text style={{color:COLORS.green,fontSize:15,fontWeight:'800'}}>{Number(item.price)===0?say('GRATIS','FREE'):money(item.price)}</Text>}</View>
+ <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={open} style={{borderWidth:1,borderColor:COLORS.green,borderRadius:8,paddingHorizontal:8,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:4}}><Text style={{color:COLORS.green,fontSize:11,fontWeight:'700'}}>{say('Ver publicación','View listing')}</Text><Ionicons name="open-outline" size={13} color={COLORS.green}/></TouchableOpacity></View>;
 }
 
 function ConversationCard({conversation,userId,say,onOpen,unread=0}){
