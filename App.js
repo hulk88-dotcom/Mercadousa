@@ -276,6 +276,8 @@ const [newPassword, setNewPassword] = useState('');
   const [profileName,setProfileName]=useState('');
   const t = translations[language];
   const [avatarOpen,setAvatarOpen]=useState(false);
+  const [avatarGroup,setAvatarGroup]=useState('religious');
+  const chatScroll=useRef(null);
   async function choosePreset(id) {
     if(!user) return setAuthOpen(true);
     const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:id,avatar_url:null}});
@@ -620,9 +622,8 @@ image_urls: imageUrls, ...coords
     <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:64,height:64,borderRadius:8,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
     <Text numberOfLines={2} style={[styles.meetTitle,{flex:1}]}>{thread.listing.title}</Text>
   </View>}
-  <ScrollView style={{flex:1}}>{messages.map(m=><View key={m.id} style={{padding:12,marginVertical:4,borderRadius:12,backgroundColor:m.sender_id===user.id?'#59491D':'#252525'}}><Text style={styles.bodyText}>{m.body}</Text></View>)}</ScrollView>
-  <TextInput style={styles.fieldInput} value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/>
-  <TouchableOpacity style={styles.primaryButton} onPress={sendMessage} disabled={busy}><Text style={styles.primaryText}>{say('Enviar','Send')}</Text></TouchableOpacity>
+  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{alignSelf:own?'flex-end':'flex-start',maxWidth:'85%',padding:13,marginVertical:5,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>})}</ScrollView>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><TouchableOpacity key={c.id} style={styles.profileBox} onPress={()=>setThread(c)}><Text style={styles.bodyText}>{c.listing?.title||say('Conversación','Conversation')}</Text></TouchableOpacity>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' ? (
@@ -634,19 +635,20 @@ image_urls: imageUrls, ...coords
               <Text style={{color:COLORS.green,fontWeight:'700',marginTop:8}}>{say('Cambiar foto de perfil','Change profile photo')}</Text>
             </TouchableOpacity>
             <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
-              <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:20}}>
-                <ScrollView style={{maxHeight:'85%',backgroundColor:'#202020',borderRadius:20}} contentContainerStyle={{padding:18}}>
+              <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:16,paddingVertical:32}}>
+                <View style={{flex:1,backgroundColor:'#202020',borderRadius:20,padding:14,overflow:'hidden'}}>
                   <Text style={{color:'#fff',fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
-                  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
+                  <View style={{flexDirection:'row',gap:8,marginBottom:12}}>{['religious','landscape'].map(g=><TouchableOpacity key={g} onPress={()=>setAvatarGroup(g)} style={{flex:1,padding:12,borderRadius:10,backgroundColor:avatarGroup===g?COLORS.green:'#333'}}><Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===g?'#111':'#fff'}}>{g==='religious'?say('Religiosas','Religious'):say('Paisajes','Landscapes')}</Text></TouchableOpacity>)}</View>
+<ScrollView key={avatarGroup} style={{flex:1}} contentContainerStyle={{paddingBottom:16}} showsVerticalScrollIndicator>
+{avatarGroup==='religious'?<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
                     {AVATAR_PRESETS.map(p=><TouchableOpacity key={p.id} onPress={()=>choosePreset(p.id)} style={{width:'48%',alignItems:'center',padding:10,marginBottom:8}}><AvatarArt preset={p.id} size={72}/><Text style={{color:'#fff',textAlign:'center',marginTop:6}}>{say(p.es,p.en)}</Text></TouchableOpacity>)}
-                  </View>
-                  <Text style={{color:COLORS.green,fontSize:18,fontWeight:'800',marginVertical:12}}>{say('Paisajes a color','Color landscapes')}</Text>
-                  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
+                  </View>:<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
                   {landscapes.map(p=><View key={p.id} style={{width:'48%',alignItems:'center',padding:8}}><TouchableOpacity onPress={()=>choosePreset('landscape-'+p.id)} accessibilityRole="button"><AvatarArt preset={'landscape-'+p.id} size={72}/></TouchableOpacity><Text style={{color:'#fff',textAlign:'center'}}>{say(p.es,p.en)}</Text><Text style={{color:'#aaa',fontSize:10,textAlign:'center'}}>{p.author}</Text><TouchableOpacity onPress={()=>Linking.openURL(p.source).catch(()=>{})}><Text style={{color:COLORS.green,fontSize:10}}>{say('Fuente','Source')}</Text></TouchableOpacity><TouchableOpacity onPress={()=>Linking.openURL(p.licenseUrl).catch(()=>{})}><Text style={{color:COLORS.green,fontSize:10}}>{p.license} · {say('Redimensionada','Resized')}</Text></TouchableOpacity></View>)}
-                  </View>
+                  </View>}
+                  </ScrollView>
                   <TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
                   <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:16,alignItems:'center'}}><Text style={{color:'#fff'}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
-                </ScrollView>
+                </View>
               </View>
             </Modal>
             <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}</Text>
