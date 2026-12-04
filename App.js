@@ -1,3 +1,4 @@
+import { toByteArray } from 'base64-js';
 import { openCheckout } from './src/lib/marketplacePayments';
 import { APP_THEME_GROUPS, themes } from './src/data/themes.mjs';
 import * as Location from 'expo-location';
@@ -470,7 +471,7 @@ const [newPassword, setNewPassword] = useState('');
       const asset=result.assets?.[0];
       if(!asset?.base64)throw new Error('No image data');
       const path=user.id+'/avatar-'+Date.now()+'.jpg';
-      const bytes=Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0));
+      const bytes=toByteArray(asset.base64);
       const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
       if(error)throw error;
       const {data}=supabase.storage.from('Listing-photos').getPublicUrl(path);
@@ -687,7 +688,7 @@ const [newPassword, setNewPassword] = useState('');
         if(asset.remote){imageUrls.push(asset.uri);continue;}
         if(!asset.base64)throw new Error(say('Selecciona la foto nuevamente','Select the photo again'));
         const path=data.user.id+'/'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2)+'.jpg';
-        const bytes=Uint8Array.from(atob(asset.base64),x=>x.charCodeAt(0));
+        const bytes=toByteArray(asset.base64);
         const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
         if(error)throw error;
         imageUrls.push(supabase.storage.from('Listing-photos').getPublicUrl(path).data.publicUrl);

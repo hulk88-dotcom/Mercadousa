@@ -1,3 +1,4 @@
+import { toByteArray } from 'base64-js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Audio } from 'expo-av';
@@ -14,7 +15,7 @@ export async function sendChatMedia(threadId, senderId, uri, kind, encoded) {
   const path = [threadId, senderId, Date.now() + '-' + Math.random().toString(36).slice(2) + (audio ? '.m4a' : '.jpg')].join('/');
   const base64 = encoded || await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
   if (base64.length > Math.ceil(10 * 1024 * 1024 / 3) * 4) throw Error('10 MB maximum');
-  const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  const bytes = toByteArray(base64);
   const upload = await bucket().upload(path, bytes.buffer, { contentType: audio ? 'audio/mp4' : 'image/jpeg' });
   if (upload.error) throw upload.error;
   const { error } = await supabase.from('messages').insert({
