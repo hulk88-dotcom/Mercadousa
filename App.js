@@ -83,6 +83,7 @@ function Marketplace() {
   const [favorites, setFavorites] = useState([]);
   const [listings, setListings] = useState(seedListings);
   const [selected, setSelected] = useState(null);
+  const [boostInfo,setBoostInfo]=useState(false);
   const [publishNotice,setPublishNotice]=useState(null);
   const [photoIndex,setPhotoIndex]=useState(null);
   useEffect(()=>{setPhotoIndex(null);},[selected?.id]);
@@ -656,7 +657,17 @@ image_urls: imageUrls, ...coords
           </View>
         </View>
       </Modal>
-      <Modal visible={!!selected} animationType="slide" onRequestClose={() => photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
+      <Modal visible={boostInfo&&!!selected} transparent animationType="fade" onRequestClose={()=>setBoostInfo(false)}>
+<View style={{flex:1,backgroundColor:'rgba(0,0,0,0.8)',justifyContent:'center',padding:24}}>
+<View style={{backgroundColor:COLORS.white,borderColor:COLORS.green,borderWidth:1,borderRadius:22,padding:24}}>
+<Text style={{color:COLORS.green,fontSize:26,fontWeight:'900',textAlign:'center'}}>{say('Destaca tu producto','Boost your listing')}</Text>
+<Text style={{color:COLORS.green,fontSize:34,fontWeight:'900',textAlign:'center',marginTop:16}}>$1.99</Text>
+<Text style={{color:COLORS.navy,textAlign:'center',marginBottom:16}}>{say('Pago único · 7 días','One-time payment · 7 days')}</Text>
+{[say('Mayor visibilidad en publicaciones','More visibility in listings'),say('Etiqueta de producto destacado','Featured listing badge'),say('Prioridad en búsquedas relevantes','Priority in relevant searches'),say('Estadísticas de visitas','Listing view statistics'),say('Sin renovación automática','No automatic renewal')].map(v=><Text key={v} style={{color:COLORS.navy,marginVertical:6}}>✓ {v}</Text>)}
+<Text style={{color:COLORS.muted,marginTop:18,textAlign:'center'}}>{say('Próximamente. Los pagos todavía no están disponibles.','Coming soon. Payments are not available yet.')}</Text>
+<TouchableOpacity style={styles.primaryButton} onPress={()=>setBoostInfo(false)}><Text style={styles.primaryText}>{say('Continuar gratis','Continue free')}</Text></TouchableOpacity>
+</View></View></Modal>
+<Modal visible={!!selected} animationType="slide" onRequestClose={() => photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
         {selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><TouchableOpacity key={i} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={say("Ampliar fotografía","Enlarge photo")} onPress={()=>uri&&setPhotoIndex(i)}><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/></TouchableOpacity>)}</ScrollView>
@@ -676,7 +687,7 @@ image_urls: imageUrls, ...coords
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{t.inPersonOnly}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
               <Text style={styles.muted}>{t.seller}: {selected.seller || t.member}</Text>
               {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
-              {user && user.id===selected.seller_id && <><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
+              {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say('Destacar publicación · $1.99','Boost listing · $1.99')}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
               <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
             </View>
           </ScrollView>
