@@ -57,6 +57,7 @@ function Marketplace() {
   const [favorites, setFavorites] = useState([]);
   const [listings, setListings] = useState(seedListings);
   const [selected, setSelected] = useState(null);
+  const [publishNotice,setPublishNotice]=useState(null);
   const [photoIndex,setPhotoIndex]=useState(null);
   useEffect(()=>{setPhotoIndex(null);},[selected?.id]);
   const [threads,setThreads]=useState([]);
@@ -374,7 +375,7 @@ image_urls: imageUrls, ...coords
     setPhoto([]);
     setCreateOpen(false);
     setTab('home');
-    Alert.alert(t.published, t.localDemoNotice);
+    setPublishNotice(editing?'edited':'published');
   }
 
   function reportListing() {
@@ -617,6 +618,16 @@ image_urls: imageUrls, ...coords
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>
 
+      <Modal visible={publishNotice!==null} transparent animationType="fade" onRequestClose={()=>setPublishNotice(null)}>
+        <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.72)',justifyContent:'center',alignItems:'center',padding:24}}>
+          <View accessibilityViewIsModal style={{width:'100%',maxWidth:420,backgroundColor:COLORS.white,borderColor:COLORS.green,borderWidth:1.5,borderRadius:22,padding:24,alignItems:'center'}}>
+            <View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:COLORS.green,alignItems:'center',justifyContent:'center',marginBottom:18}}><Text style={{color:COLORS.green,fontSize:36,fontWeight:'800'}}>✓</Text></View>
+            <Text accessibilityRole="header" style={{color:COLORS.green,fontSize:23,fontWeight:'900',textAlign:'center'}}>{publishNotice==='edited'?say('¡Producto actualizado!','Item updated!'):say('¡Producto publicado!','Item published!')}</Text>
+            <Text style={{color:COLORS.navy,fontSize:15,lineHeight:22,textAlign:'center',marginTop:12}}>{publishNotice==='edited'?say('Los cambios se guardaron correctamente.','Your changes were saved successfully.'):say('Tu producto se ha publicado correctamente en MercadoUSA.','Your item was successfully published on MercadoUSA.')}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={()=>setPublishNotice(null)} style={[styles.primaryButton,{alignSelf:'stretch',marginTop:24}]}><Text style={styles.primaryText}>{say('Aceptar','OK')}</Text></TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       <Modal visible={!!selected} animationType="slide" onRequestClose={() => photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
         {selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
