@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 11', () => {
+test('Android keeps the existing package ID and advances to versionCode 12', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.2.1');
+  assert.equal(expo.version, '1.2.2');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 11);
+  assert.equal(expo.android.versionCode, 12);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
