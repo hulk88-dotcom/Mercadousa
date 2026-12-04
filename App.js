@@ -874,6 +874,7 @@ image_urls: imageUrls, ...coords
               ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu información personal','Update your personal information'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
               ['▤',say('Pedidos y pagos','Orders and payments'),say('Suscripciones y recibos','Subscriptions and receipts'),()=>openSettingsChild('payments')],
+              ['⚒',say('Publicación de servicios','Services posting'),say('Servicios profesionales · $4.99/mes','Professional services · $4.99/month'),()=>openSettingsChild('services')],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':'English',()=>openSettingsChild('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
@@ -883,6 +884,17 @@ image_urls: imageUrls, ...coords
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
           </>}
+          {profilePage==='services'&&<View style={{gap:16,paddingVertical:16}}>
+            <Text style={[styles.sectionTitle,{color:COLORS.green}]}>{say('Publicación de servicios','Services posting')}</Text>
+            <Text style={{fontSize:52,textAlign:'center',color:COLORS.green}}>⚒</Text>
+            <Text style={styles.sectionTitle}>{say('Ofrece tus servicios profesionales','Offer your professional services')}</Text>
+            <Text style={styles.bodyText}>{say('Encuentra clientes locales para tus trabajos.','Find local customers for your work.')}</Text>
+            <Text style={{color:COLORS.green,fontSize:30,fontWeight:'800'}}>$4.99 <Text style={{fontSize:15}}>{say('/ mes','/ month')}</Text></Text>
+            {[['Mecánica','Auto repair'],['Construcción y pintura','Construction and painting'],['Electricidad y plomería','Electrical and plumbing'],['Jardinería y limpieza','Landscaping and cleaning'],['Soldadura y mudanzas','Welding and moving']].map(([es,en])=><Text key={en} style={styles.bodyText}>✓ {say(es,en)}</Text>)}
+            <Text style={styles.muted}>{say('Próximamente: perfil profesional, fotos de trabajos, valoraciones y mensajes. Suscripción independiente de Premium.','Coming soon: professional profile, work photos, reviews and messages. Separate from Premium.')}</Text>
+            <View style={[styles.primaryButton,{opacity:.55}]}><Text style={styles.primaryText}>{say('Suscripción próximamente','Subscription coming soon')}</Text></View>
+            <Text style={styles.muted}>{say('No se realizarán cobros. La publicación de productos sigue siendo gratuita.','No charges will be made. Product listings remain free.')}</Text>
+          </View>}
           {profilePage==='payments'&&<>
             <Text style={styles.sectionTitle}>{say('Pedidos y pagos','Orders and payments')}</Text>
             <Text style={styles.bodyText}>{say('Las compraventas se realizan en persona. Los pagos digitales de Premium todavía no están disponibles.','Marketplace transactions take place in person. Premium digital payments are not available yet.')}</Text>
