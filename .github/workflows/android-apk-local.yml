@@ -54,13 +54,13 @@ jobs:
       - name: Build signed APK locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.2.1.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.2.2.apk"
       - name: Verify signing certificate and Android version
         run: |
           sdkmanager "build-tools;35.0.0"
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
           original_apk="$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.2.1.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.2.2.apk"
           certificate() {
             local report digest
             report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
@@ -88,12 +88,12 @@ jobs:
           echo "$release_package"
           [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
           [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.2.1'"* ]]
+          [[ "$release_package" == *"versionName='1.2.2'"* ]]
           previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
           release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ "$previous_code" == 8 && "$release_code" == 11 ]]
+          [[ "$previous_code" == 8 && "$release_code" == 12 ]]
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.2.1-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.2.1.apk
+          name: MercadoUSA-1.2.2-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.2.2.apk
           if-no-files-found: error
