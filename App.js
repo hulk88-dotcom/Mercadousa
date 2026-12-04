@@ -1501,9 +1501,7 @@ function PremiumSettings({say,saved,onSave,benefits,checkout,busy}){
  <Text style={styles.bodyText}>{say('Espacio de burbuja','Bubble padding')}</Text><View style={{flexDirection:'row',gap:16}}>{[8,13,20].map(n=><TouchableOpacity key={n} onPress={()=>setExtra(v=>({...v,padding:n}))}><Text style={{color:extra.padding===n?COLORS.green:COLORS.navy,padding:8}}>{n}</Text></TouchableOpacity>)}</View>
  <TouchableOpacity style={styles.secondaryButton} onPress={()=>{setExtra(DEFAULT_CHAT_LOOK);setSize(DEFAULT_CHAT_LOOK.size);setColor(DEFAULT_CHAT_LOOK.color);setSquare(false);setBackground(DEFAULT_CHAT_LOOK.background);}}><Text style={styles.secondaryText}>{say('Restaurar apariencia original','Restore original appearance')}</Text></TouchableOpacity>
  <TouchableOpacity disabled={saving} style={styles.primaryButton} onPress={async()=>{setSaving(true);try{if(await onSave({...extra,size,color,square,background}))Alert.alert(say('Cambios guardados','Changes saved'),say('Ya se aplicaron a tus conversaciones.','Applied to your conversations.'));}finally{setSaving(false);}}}><Text style={styles.primaryText}>{say('Guardar y aplicar cambios','Save and apply changes')}</Text></TouchableOpacity>
- {features.map(([es,en])=><Text key={en} style={styles.bodyText}>✓ {say(es,en)}</Text>)}
- <Text style={styles.muted}>{say('Las preferencias se guardan en este dispositivo para tu cuenta. Los demás beneficios siguen pendientes.','Preferences are saved on this device for your account. Other benefits are pending.')}</Text>
- <View style={[styles.primaryButton,{opacity:.55}]}><Text style={styles.primaryText}>{say('Suscripciones próximamente','Subscriptions coming soon')}</Text></View></View>;
+ </View>;
 }
 
 function ChatListingCard({thread,say,onOpen}){

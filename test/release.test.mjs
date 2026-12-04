@@ -146,3 +146,20 @@ test('Premium bundles 50 language packs with aligned interface strings', () => {
   }
   assert.equal(catalog.languages.fr[catalog.strings.indexOf('Language')], 'Langue');
 });
+
+test('the Android app has no undeclared runtime references', async () => {
+  const { parse } = await import('@babel/parser');
+  const { default: { default: traverse } } = await import('@babel/traverse');
+  const globals = new Set(['atob', 'clearInterval', 'clearTimeout', 'fetch', 'require', 'setInterval', 'setTimeout']);
+  const source = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+  const unresolved = [];
+  traverse(parse(source, { sourceType: 'module', plugins: ['jsx'] }), {
+    ReferencedIdentifier(path) {
+      const { name, loc } = path.node;
+      if (!path.scope.hasBinding(name) && !globals.has(name) && !Object.hasOwn(globalThis, name)) {
+        unresolved.push(name + ' at line ' + loc.start.line);
+      }
+    },
+  });
+  assert.deepEqual(unresolved, []);
+});
