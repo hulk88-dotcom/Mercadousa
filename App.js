@@ -721,17 +721,17 @@ image_urls: imageUrls, ...coords
       <StatusBar style="light"/>
       <Header/>
       {tab === 'messages' ? (
-  <View style={{flex:1,padding:16}}>
-  <Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>
+  <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16}}>
+  {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
-  <TouchableOpacity onPress={()=>{setDraft('');setThread(null);}}><Text style={styles.secondaryText}>{say('Volver a conversaciones','Back to conversations')}</Text></TouchableOpacity>
-  {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8}}>
-    <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={42} square/>
+  <TouchableOpacity onPress={()=>{setDraft('');setThread(null);}}><Text style={[styles.secondaryText,{fontSize:14,paddingVertical:5}]}>{say('‹ Volver a conversaciones','‹ Back to conversations')}</Text></TouchableOpacity>
+  {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4}}>
+    <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={34} square/>
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:'#fff',fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.muted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
   </TouchableOpacity>}
-  {thread.listing && <View style={[styles.meetup, {marginVertical: 8}]}>
-    <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:64,height:64,borderRadius:8,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
-    <Text numberOfLines={2} style={[styles.meetTitle,{flex:1}]}>{thread.listing.title}</Text>
+  {thread.listing && <View style={[styles.meetup, {marginVertical:4,padding:6,gap:8,minHeight:0}]}>
+    <ProductPhoto uri={thread.listing.image_urls?.[0]} style={{width:36,height:36,borderRadius:6,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
+    <Text numberOfLines={1} style={[styles.meetTitle,{flex:1,fontSize:14}]}>{thread.listing.title}</Text>
   </View>}
   <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
