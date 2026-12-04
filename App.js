@@ -43,6 +43,30 @@ function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
  </SafeAreaView>;
 }
 
+
+function AccountInfo({user,say,onSaved}){
+ const meta=user?.user_metadata||{};
+ const [form,setForm]=useState({display_name:meta.display_name||'',full_name:meta.full_name||'',contact_phone:meta.contact_phone||'',city:meta.city||'',state:meta.state||'',zip:meta.zip||'',bio:meta.bio||''});
+ const [busy,setBusy]=useState(false);
+ const fields=[['display_name','Nombre visible','Display name'],['full_name','Nombre completo','Full name'],['contact_phone','Número de celular','Mobile phone'],['city','Ciudad','City'],['state','Estado','State'],['zip','Código postal','ZIP code'],['bio','Acerca de mí','About me']];
+ async function save(){
+ if(busy)return;
+ if(!form.display_name.trim())return Alert.alert(say('Nombre requerido','Name required'));
+ if(form.contact_phone.trim()&&!/^\+?[\d\s().-]{7,22}$/.test(form.contact_phone.trim()))return Alert.alert(say('Revisa el número de celular','Check your mobile number'));
+ if(form.zip.trim()&&!/^\d{5}$/.test(form.zip.trim()))return Alert.alert(say('Código postal inválido','Invalid ZIP code'));
+ setBusy(true);
+ try{const {data,error}=await supabase.auth.updateUser({data:Object.fromEntries(Object.entries(form).map(([k,v])=>[k,v.trim()]))});if(error)throw error;onSaved(data.user);}catch(e){Alert.alert(say('Error','Error'),e.message);}finally{setBusy(false);}
+ }
+ return <View style={{paddingBottom:30}}>
+ <View style={{alignItems:'center',padding:18}}><AvatarArt user={user} size={76}/><Text style={styles.profileName}>{form.display_name||say('Mi cuenta','My account')}</Text><Text style={styles.muted}>{say('Miembro de MercadoUSA','MercadoUSA member')}</Text></View>
+ <Text style={styles.fieldLabel}>{say('Correo electrónico','Email address')}</Text><View style={[styles.fieldInput,{borderColor:COLORS.green}]}><Text style={{color:COLORS.navy}}>{user?.email||''}</Text></View>
+ <Text style={styles.muted}>{say('Correo de acceso (solo lectura)','Sign-in email (read only)')}</Text>
+ {fields.map(([key,es,en])=><Field key={key} goldOutline label={say(es,en)} value={form[key]} onChangeText={value=>setForm(prev=>({...prev,[key]:value}))} keyboardType={key==='contact_phone'?'phone-pad':key==='zip'?'number-pad':'default'} multiline={key==='bio'}/>)}
+ <Text style={[styles.muted,{marginTop:16}]}>{say('Tu correo y celular no se muestran en tus publicaciones. El celular es opcional y no está verificado.','Your email and mobile number are not displayed in your listings. Mobile number is optional and unverified.')}</Text>
+ <TouchableOpacity disabled={busy} style={[styles.primaryButton,{opacity:busy ? 0.6 : 1}]} onPress={save}><Text style={styles.primaryText}>{busy?say('Guardando…','Saving…'):say('Guardar cambios','Save changes')}</Text></TouchableOpacity>
+ </View>;
+}
+
 function Marketplace() {
   const [language, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
@@ -543,7 +567,7 @@ image_urls: imageUrls, ...coords
                 <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={()=>setProfilePage(null)}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
-          {profilePage==='name'&&<><Field label={say('Nombre visible','Display name')} value={profileName} onChangeText={setProfileName}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{const {data,error}=await supabase.auth.updateUser({data:{display_name:profileName.trim()}});if(error)return Alert.alert(t.error,error.message);setUser(data.user);setProfilePage(null);}}><Text style={styles.primaryText}>{say('Guardar','Save')}</Text></TouchableOpacity></>}
+          {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);setProfilePage(null);}}/>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
