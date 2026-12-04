@@ -94,6 +94,11 @@ function Marketplace() {
     AsyncStorage.setItem('mercadousa.language', next).catch(()=>{});
   }
   const [user, setUser] = useState(null);
+  const [chatLook,setChatLook]=useState(DEFAULT_CHAT_LOOK);
+  const lookOwner=useRef(null);
+  useEffect(()=>{let active=true;lookOwner.current=null;setChatLook(DEFAULT_CHAT_LOOK);if(user?.id){const id=user.id;AsyncStorage.getItem('mercadousa.chatLook.'+id).then(raw=>{if(active){setChatLook(raw?{...DEFAULT_CHAT_LOOK,...JSON.parse(raw)}:DEFAULT_CHAT_LOOK);lookOwner.current=id;}}).catch(()=>{if(active)lookOwner.current=id;});}return()=>{active=false;};},[user?.id]);
+  async function saveChatLook(next){const id=user?.id;if(!id||lookOwner.current!==id){Alert.alert(say('Inicia sesión o espera un momento','Sign in or wait a moment'));return false;}try{await AsyncStorage.setItem('mercadousa.chatLook.'+id,JSON.stringify(next));if(lookOwner.current===id)setChatLook(next);return true;}catch{Alert.alert(say('No se pudieron guardar los cambios','Could not save changes'));return false;}}
+
   const [sellerId, setSellerId] = useState(null);
   const [tab, setTab] = useState('home');
   const [query, setQuery] = useState('');
@@ -730,7 +735,7 @@ image_urls: imageUrls, ...coords
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:'#fff',fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:COLORS.muted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
   </TouchableOpacity>}
   {thread.listing && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
-  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:13,borderRadius:18,backgroundColor:own?COLORS.green:'#292929'}}><Text style={{fontSize:18,lineHeight:25,color:own?'#111':'#fff'}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?'#493b12':'#bbb'}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
+  <ScrollView ref={chatScroll} style={{flex:1,backgroundColor:chatLook.background}} contentContainerStyle={{paddingVertical:8}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map(m=>{const own=m.sender_id===user.id;return <View key={m.id} style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'94%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32} square/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatLook.padding,borderRadius:chatLook.square?4:18,backgroundColor:own?chatLook.sent:chatLook.received}}><Text style={{fontSize:chatLook.size,lineHeight:chatLook.size+7,fontFamily:chatLook.family,color:own?chatLook.sentText:chatLook.color}}>{m.body}</Text>{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatLook.sentText:chatLook.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32} square/></TouchableOpacity>}</View>})}</ScrollView>
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:8}}><TextInput style={[styles.fieldInput,{flex:1,fontSize:18,borderRadius:24,marginBottom:0,maxHeight:110}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={COLORS.muted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
@@ -836,7 +841,7 @@ image_urls: imageUrls, ...coords
                 <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={backProfilePage}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
-          {profilePage==='premium'&&<PremiumPreview say={say}/>}
+          {profilePage==='premium'&&<PremiumPreview key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
@@ -1277,24 +1282,38 @@ function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn 
   </SafeAreaView>;
 }
 
-function PremiumPreview({say}){
+const DEFAULT_CHAT_LOOK={size:18,color:'#FFFFFF',square:false,background:'#121212',sent:COLORS.green,received:'#292929',sentText:'#111111',family:undefined,padding:13};
+function PremiumPreview({say,saved,onSave}){
+ const [extra,setExtra]=useState(saved);
+ const [saving,setSaving]=useState(false);
+ const palette=['#D4AF37','#FFFFFF','#FF7777','#75BFFF','#77E2A2','#D6A0FF','#111111','#F6A55C','#FFB9D9','#292929','#242037','#17302A','#382323'];
+ const swatches=(label,key)=><View style={{gap:8}}><Text style={styles.bodyText}>{label}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>{palette.map(c=><TouchableOpacity key={c} accessibilityLabel={label+' '+c} accessibilityState={{selected:extra[key]===c}} onPress={()=>setExtra(v=>({...v,[key]:c}))} style={{width:36,height:36,borderRadius:8,backgroundColor:c,borderWidth:2,borderColor:extra[key]===c?'#D4AF37':'#666'}}/>)}</View></View>;
+
  const [annual,setAnnual]=useState(true);
- const [size,setSize]=useState(17);
- const [color,setColor]=useState('#D4AF37');
- const [square,setSquare]=useState(false);
- const [background,setBackground]=useState('#121212');
+ const [size,setSize]=useState(saved.size);
+ const [color,setColor]=useState(saved.color);
+ const [square,setSquare]=useState(saved.square);
+ const [background,setBackground]=useState(saved.background);
  const features=[['25 fotografías por publicación','25 photos per listing'],['Temas y fondos exclusivos','Exclusive themes and backgrounds'],['Insignia y portada de perfil','Profile badge and cover'],['Estadísticas de ventas','Sales statistics'],['Respuestas rápidas','Quick replies'],['Modo vacaciones','Vacation mode'],['Sin publicidad','Ad-free browsing']];
  return <View style={{gap:12}}><Text style={[styles.sectionTitle,{color:COLORS.green}]}>♛ MercadoUSA Premium</Text>
- <Text style={styles.bodyText}>{say('Vista previa: las suscripciones aún no están disponibles.','Preview: subscriptions are not available yet.')}</Text>
+ <Text style={styles.bodyText}>{say('Prueba gratuita de personalización. Las suscripciones aún no están disponibles.','Free customization test. Subscriptions are not available yet.')}</Text>
  <View style={{flexDirection:'row',gap:8}}>{[false,true].map(a=><TouchableOpacity key={String(a)} accessibilityRole="radio" accessibilityState={{checked:annual===a}} onPress={()=>setAnnual(a)} style={{flex:1,padding:14,borderWidth:2,borderColor:annual===a?COLORS.green:COLORS.line,borderRadius:12}}><Text style={{color:COLORS.navy,fontWeight:'800',fontSize:22}}>{a?'$9.99':'$2.99'}</Text><Text style={styles.muted}>{a?say('Por año · Ahorra 72%','Per year · Save 72%'):say('Por mes','Per month')}</Text></TouchableOpacity>)}</View>
  <Text style={styles.sectionTitle}>{say('Personaliza tus mensajes','Customize your messages')}</Text>
  <View style={{flexDirection:'row',alignItems:'center',gap:16}}><TouchableOpacity accessibilityLabel={say('Reducir letra','Decrease font')} onPress={()=>setSize(v=>Math.max(12,v-1))}><Text style={{color:COLORS.green,fontSize:24}}>A−</Text></TouchableOpacity><Text style={styles.bodyText}>{size}</Text><TouchableOpacity accessibilityLabel={say('Aumentar letra','Increase font')} onPress={()=>setSize(v=>Math.min(26,v+1))}><Text style={{color:COLORS.green,fontSize:24}}>A+</Text></TouchableOpacity></View>
  <Text style={styles.bodyText}>{say('Color de letra','Text color')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>{['#D4AF37','#FFFFFF','#FF7777','#75BFFF','#77E2A2','#D6A0FF'].map(c=><TouchableOpacity key={c} accessibilityLabel={c} accessibilityState={{selected:c===color}} onPress={()=>setColor(c)} style={{width:36,height:36,borderRadius:18,backgroundColor:c,borderWidth:color===c?3:0,borderColor:'#888'}}/>)}</View>
  <Text style={styles.bodyText}>{say('Fondo del chat','Chat background')}</Text><View style={{flexDirection:'row',gap:10}}>{['#121212','#242037','#17302A','#382323'].map(c=><TouchableOpacity key={c} accessibilityLabel={c} accessibilityState={{selected:c===background}} onPress={()=>setBackground(c)} style={{width:42,height:36,borderRadius:6,backgroundColor:c,borderWidth:2,borderColor:c===background?COLORS.green:COLORS.line}}/>)}</View>
  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={styles.bodyText}>{say('Burbujas cuadradas','Square bubbles')}</Text><Switch value={square} onValueChange={setSquare}/></View>
- <View style={{backgroundColor:background,padding:14,borderRadius:12,gap:10}}><Text style={{color,fontSize:size,backgroundColor:'#292929',padding:12,borderRadius:square?4:18,alignSelf:'flex-start'}}>{say('Hola, ¿sigue disponible?','Hi, is it available?')}</Text><Text style={{color:'#111',fontSize:size,backgroundColor:'#D4AF37',padding:12,borderRadius:square?4:18,alignSelf:'flex-end'}}>{say('Sí, disponible.','Yes, available.')}</Text></View>
+ <View style={{backgroundColor:background,padding:14,borderRadius:12,gap:10}}><Text style={{color,fontSize:size,fontFamily:extra.family,backgroundColor:extra.received,padding:extra.padding,borderRadius:square?4:18,alignSelf:'flex-start'}}>{say('Hola, ¿sigue disponible?','Hi, is it available?')}</Text><Text style={{color:extra.sentText,fontFamily:extra.family,fontSize:size,backgroundColor:extra.sent,padding:extra.padding,borderRadius:square?4:18,alignSelf:'flex-end'}}>{say('Sí, disponible.','Yes, available.')}</Text></View>
+ {swatches(say('Color de burbuja enviada','Sent bubble color'),'sent')}
+ {swatches(say('Color de burbuja recibida','Received bubble color'),'received')}
+ {swatches(say('Letra de mensajes enviados','Sent text color'),'sentText')}
+ <Text style={styles.bodyText}>{say('Tipo de letra','Font family')}</Text>
+ <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>{[[undefined,'Normal'],['serif','Serif'],['monospace','Mono']].map(([f,label])=><TouchableOpacity key={label} onPress={()=>setExtra(v=>({...v,family:f}))}><Text style={{color:extra.family===f?COLORS.green:COLORS.navy,fontFamily:f,padding:8}}>{label}</Text></TouchableOpacity>)}</View>
+ <Text style={styles.bodyText}>{say('Espacio de burbuja','Bubble padding')}</Text><View style={{flexDirection:'row',gap:16}}>{[8,13,20].map(n=><TouchableOpacity key={n} onPress={()=>setExtra(v=>({...v,padding:n}))}><Text style={{color:extra.padding===n?COLORS.green:COLORS.navy,padding:8}}>{n}</Text></TouchableOpacity>)}</View>
+ <TouchableOpacity style={styles.secondaryButton} onPress={()=>{setExtra(DEFAULT_CHAT_LOOK);setSize(DEFAULT_CHAT_LOOK.size);setColor(DEFAULT_CHAT_LOOK.color);setSquare(false);setBackground(DEFAULT_CHAT_LOOK.background);}}><Text style={styles.secondaryText}>{say('Restaurar apariencia original','Restore original appearance')}</Text></TouchableOpacity>
+ <TouchableOpacity disabled={saving} style={styles.primaryButton} onPress={async()=>{setSaving(true);try{if(await onSave({...extra,size,color,square,background}))Alert.alert(say('Cambios guardados','Changes saved'),say('Ya se aplicaron a tus conversaciones.','Applied to your conversations.'));}finally{setSaving(false);}}}><Text style={styles.primaryText}>{say('Guardar y aplicar cambios','Save and apply changes')}</Text></TouchableOpacity>
  {features.map(([es,en])=><Text key={en} style={styles.bodyText}>✓ {say(es,en)}</Text>)}
- <Text style={styles.muted}>{say('Las funciones gratuitas no cambian. Las opciones de esta pantalla son una demostración.','Free features remain unchanged. These options are a demonstration.')}</Text>
+ <Text style={styles.muted}>{say('Las preferencias se guardan en este dispositivo para tu cuenta. Los demás beneficios siguen pendientes.','Preferences are saved on this device for your account. Other benefits are pending.')}</Text>
  <View style={[styles.primaryButton,{opacity:.55}]}><Text style={styles.primaryText}>{say('Suscripciones próximamente','Subscriptions coming soon')}</Text></View></View>;
 }
 
