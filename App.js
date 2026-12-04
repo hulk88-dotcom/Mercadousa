@@ -13,7 +13,7 @@ import { translations } from './src/i18n/translations';
 import CompactMap, { hasCoordinates } from './src/components/CompactMap';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
-const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Free Items', 'Other'];
+const CATEGORIES = ['All', 'Electronics', 'Home', 'Fashion', 'Vehicles', 'Sports', 'Kids', 'Tools', 'Auto Parts', 'Free Items', 'Rooms for Rent', 'Studios for Rent', 'Apartments for Rent', 'Other'];
 const COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
@@ -540,7 +540,7 @@ image_urls: imageUrls, ...coords
             <CompactMap key={origin ? origin.zip + ':' + radius : 'usa'} origin={origin} radius={radius}
               listings={visibleListings} onSelect={setSelected} onDrag={setMapDragging} say={say}/>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis'}[c]||c):c)}</Text></TouchableOpacity>)}
+              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill, category === c && styles.categoryActive]}><Text style={[styles.categoryText, category === c && styles.categoryTextActive]}>{t.categories[c] || (language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}
             </ScrollView>
           </>}
           <View style={styles.sectionRow}>
@@ -608,7 +608,7 @@ image_urls: imageUrls, ...coords
               <Field goldOutline label={t.state} value={form.state} onChangeText={v => setForm({...form,state:v})} placeholder="NY"/>
               <Field goldOutline label={say('Código postal (EE. UU.)','US ZIP code')} value={listingZip} onChangeText={setListingZip} placeholder="11722" keyboardType="number-pad"/>
               <Text style={[styles.fieldLabel,{marginTop:16}]}>{t.category}</Text>
-              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
+              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10,marginBottom:24}}>{CATEGORIES.slice(1).map(c => <TouchableOpacity key={c} onPress={() => setForm({...form,category:c,price:c==='Free Items'?'0':form.category==='Free Items'?'':form.price})} style={[styles.categoryPill,{width:'48%',marginRight:0,borderRadius:9,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:6},form.category===c&&styles.categoryActive]}><Text style={[styles.categoryText,form.category===c&&styles.categoryTextActive]}>{t.categories[c]||(language==='es'?({Tools:'Herramientas','Auto Parts':'Autopartes','Free Items':'Cosas gratis','Rooms for Rent':'Cuartos en renta','Studios for Rent':'Estudios en renta','Apartments for Rent':'Apartamentos en renta'}[c]||c):c)}</Text></TouchableOpacity>)}</View>
 </ScrollView>
             <View style={{flexShrink:0,paddingHorizontal:20,paddingBottom:12,paddingTop:8,borderTopWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.bg}}><TouchableOpacity style={[styles.primaryButton,{marginTop:4}]} onPress={publishListing}><Text style={styles.primaryText}>{editing?say("Guardar cambios","Save changes"):t.publishFree}</Text></TouchableOpacity></View>
           </View>
