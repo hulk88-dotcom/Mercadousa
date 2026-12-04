@@ -3,3 +3,5 @@ node_modules/
 dist/
 google-services.json
 .env*
+
+supabase/.temp/
