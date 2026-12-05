@@ -1,3 +1,4 @@
+import LauncherIconSettings, { hasLauncherIcons } from './src/components/LauncherIconSettings';
 import ChatAppearanceEditor from './src/components/ChatAppearanceEditor';
 import { DEFAULT_CHAT_LOOK, chatColors, messageAppearance, readChatLook, readableText, wallpaperOpacity } from './src/data/chatAppearance.mjs';
 import MexicoTheme, { MexicoPhotoBanner, useMexicoHour } from './src/components/MexicoTheme';
@@ -119,27 +120,35 @@ function Marketplace() {
     setLanguage(next);
     AsyncStorage.setItem('mercadousa.language', next).catch(()=>{});
   }
-  const [user, setUser] = useState(null);
+  const [signedInUser, setUser] = useState(null);
   const [membership,setMembership]=useState(null);
-  const rawBenefits=membership?.userId===user?.id?membership?.benefits:null;
+  const [preview,setPreview]=useState(null);
+  const rawBenefits=membership?.userId===signedInUser?.id?membership?.benefits:null;
   const benefitRecord=Array.isArray(rawBenefits)?rawBenefits[0]:rawBenefits;
-  const benefits=benefitRecord?{...benefitRecord,premium:benefitRecord.premium===true||benefitRecord.owner===true}:null;
+  const isOwner=benefitRecord?.owner===true;
+  const previewMode=isOwner&&preview?.userId===signedInUser?.id?preview?.mode:null;
+  const user=previewMode==='guest'?null:signedInUser;
+  const benefits=previewMode
+    ? (user?{premium:previewMode==='premium',professional:false,owner:false}:null)
+    : (benefitRecord?{...benefitRecord,premium:benefitRecord.premium===true||isOwner}:null);
+  useEffect(()=>setPreview(null),[signedInUser?.id]);
   const language=isPremiumLanguage(preferredLanguage)&&!benefits?.premium?'en':preferredLanguage;
   const [languageQuery,setLanguageQuery]=useState('');
   const photoLimit=benefits?.premium?25:11;
   const [checkoutBusy,setCheckoutBusy]=useState(false);
   useEffect(()=>{
-    if(!user?.id) return;
+    if(!signedInUser?.id) return;
     let active=true;
     const refresh=async()=>{
       const {data,error}=await supabase.rpc('marketplace_benefits');
-      if(active&&!error)setMembership({userId:user.id,benefits:data});
+      if(active&&!error)setMembership({userId:signedInUser.id,benefits:data});
     };
     refresh().catch(()=>{});
     const sub=AppState.addEventListener('change',state=>{if(state==='active')refresh().catch(()=>{});});
     return ()=>{active=false;sub.remove();};
-  },[user?.id]);
+  },[signedInUser?.id]);
   async function checkout(selection) {
+    if(previewMode)return Alert.alert(say('Modo de simulación','Preview mode'));
     if(!user){setSelected(null);setAuthOpen(true);return;}
     if(checkoutBusy)return;
     setCheckoutBusy(true);
@@ -390,7 +399,11 @@ function Marketplace() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthDialogOpen] = useState(false);
+  function setAuthOpen(open) {
+    if(open&&previewMode==='guest')return Alert.alert(say('Modo de simulación','Preview mode'));
+    setAuthDialogOpen(open);
+  }
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phoneMode, setPhoneMode] = useState(false);
@@ -467,6 +480,7 @@ const [newPassword, setNewPassword] = useState('');
     </View>;
   };
   const [avatarGroup,setAvatarGroup]=useState('religious');
+  const visibleAvatarGroup=avatarGroup==='mexico'&&!benefits?.premium?'religious':avatarGroup;
   const avatarSaving=useRef(false);
   const chatScroll=useRef(null);
   const [chatProfile,setChatProfile]=useState(null);
@@ -488,6 +502,8 @@ const [newPassword, setNewPassword] = useState('');
   },[chatPeerId,tab]);
   async function choosePreset(id) {
     if(!user) return setAuthOpen(true);
+    if(mexicoAvatarPresets.some(photo=>photo.id===id)&&!benefits?.premium)return;
+    if(previewMode)return Alert.alert(say('Modo de simulación','Preview mode'));
     if(avatarSaving.current) return;
     avatarSaving.current=true;
     try {
@@ -957,6 +973,9 @@ image_urls: imageUrls, ...coords
   </View>
   ) : tab === 'profile' && !user ? (
         <ScrollView contentContainerStyle={styles.page}>
+          {previewMode==='guest'&&<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setPreview(null)}>
+            <Text style={styles.secondaryText}>{say('Salir de la simulación','Exit preview')}</Text>
+          </TouchableOpacity>}
           <View style={[styles.profileBox,{gap:14,alignItems:'center',padding:24}]}>
             <Ionicons name="person-circle-outline" size={72} color={COLORS.green}/>
             <Text style={styles.sectionTitle}>{say('Bienvenido a MercadoUSA','Welcome to MercadoUSA')}</Text>
@@ -994,21 +1013,28 @@ image_urls: imageUrls, ...coords
                       ['religious',say('Religiosas','Religious')],
                       ['prayers',say('Oraciones','Prayers')],
                       ['landscape',say('Playas y paisajes','Beaches & scenery')],
+                      ...(benefits?.premium?[['mexico',say('México Premium','Mexico Premium')]]:[]),
                     ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
-                      accessibilityState={{selected:avatarGroup===group}} onPress={()=>setAvatarGroup(group)}
-                      style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:avatarGroup===group?COLORS.green:COLORS.bg}}>
-                      <Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
+                      accessibilityState={{selected:visibleAvatarGroup===group}} onPress={()=>setAvatarGroup(group)}
+                      style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:visibleAvatarGroup===group?COLORS.green:COLORS.bg}}>
+                      <Text style={{fontWeight:'800',textAlign:'center',color:visibleAvatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                     </TouchableOpacity>)}
                   </View>
-                  <ScrollView key={avatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
-                    {avatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
-                    {avatarGroup==='prayers' && <>
+                  <ScrollView key={visibleAvatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
+                    {visibleAvatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
+                    {visibleAvatarGroup==='prayers' && <>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
                       <AvatarChoices entries={prayerCards} onChoose={choosePreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos','Bible verses')}</Text>
                       <AvatarChoices entries={versePresets} onChoose={choosePreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
                     </>}
-                    {avatarGroup==='landscape' && <>
+                    {visibleAvatarGroup==='mexico' && <>
+                      <AvatarChoices entries={mexicoAvatarPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
+                      {mexicoPhotos.map(photo=><TouchableOpacity key={photo.id} accessibilityRole="link" onPress={()=>Linking.openURL(photo.source).catch(()=>Alert.alert(t.error))} style={{paddingVertical:8}}>
+                        <Text style={styles.muted}>{photo.city} · {photo.author} · {photo.license}</Text>
+                      </TouchableOpacity>)}
+                    </>}
+                    {visibleAvatarGroup==='landscape' && <>
                       <AvatarChoices entries={landscapePresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
                       <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}>
                         <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
@@ -1092,19 +1118,29 @@ image_urls: imageUrls, ...coords
               ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu información personal','Update your personal information'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['☀',say('Apariencia','Appearance'),say('Tema claro u original · Gratis','Light or original theme · Free'),()=>openSettingsChild('appearance')],
               ['▧',say('Fotografía personal','Profile photo'),say('Personaliza tu cuenta','Personalize your account'),()=>{setProfilePage(null);setAvatarOpen(true);}],
+              ...(hasLauncherIcons?[['▧',say('Icono de la aplicación','App icon'),say('Cambia el icono de Android','Change the Android icon'),()=>openSettingsChild('launcher-icon')]]:[]),
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
               ['▤',say('Pedidos y pagos','Orders and payments'),say('Suscripciones y recibos','Subscriptions and receipts'),()=>openSettingsChild('payments')],
               ['⚒',say('Publicación de servicios','Services posting'),say('Servicios profesionales · $4.99/mes','Professional services · $4.99/month'),()=>openSettingsChild('services')],
-              ['+',say('Herramientas de venta','Selling tools'),say('Publica un producto','Post an item'),()=>{setProfilePage(null);openCreateListing();}],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>openSettingsChild('notifications')],
               ['◎',say('Idioma','Language'),language==='es'?'Español':premiumLanguages.find(([code])=>code===language)?.[1]||'English',()=>openSettingsChild('settings')],
               ['⌖',say('Ubicación y distancia','Location and distance'),say('Configura tu búsqueda local','Configure your local search'),()=>openSettingsChild('location')],
               ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>openSettingsChild('safety')],
               ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>openSettingsChild('help')],
+              ...(isOwner?[['⚙',say('Simulación de administrador','Administrator preview'),say('Premium, gratuito e invitado','Premium, free and guest'),()=>openSettingsChild('admin-preview')]]:[]),
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
           </>}
+          {profilePage==='launcher-icon'&&hasLauncherIcons&&<LauncherIconSettings say={say} styles={styles} colors={COLORS}/>}
+          {profilePage==='admin-preview'&&isOwner&&<View style={{gap:8}}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Simulación de administrador','Administrator preview')}</Text>
+            {[[null,say('Cuenta real','Actual account')],['premium','Premium'],['free',say('Gratuito','Free')],['guest',say('Invitado','Guest')]].map(([mode,label])=>
+              <TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{selected:mode===previewMode}} style={mode===previewMode?styles.primaryButton:styles.secondaryButton}
+                onPress={()=>{setPreview(mode?{userId:signedInUser.id,mode}:null);setProfilePage(null);}}>
+                <Text style={mode===previewMode?styles.primaryText:styles.secondaryText}>{label}</Text>
+              </TouchableOpacity>)}
+          </View>}
           {profilePage==='services'&&<View style={{gap:16,paddingVertical:16}}>
             <Text style={[styles.sectionTitle,{color:COLORS.green}]}>{say('Publicación de servicios','Services posting')}</Text>
             <Text style={{fontSize:52,textAlign:'center',color:COLORS.green}}>⚒</Text>
@@ -1408,6 +1444,7 @@ const versePresets=[
   {id:'luke137',es:'Lucas 1,37',en:'Luke 1:37'},
 ];
 const landscapePresets=landscapes.map(photo=>({...photo,id:'landscape-'+photo.id}));
+const mexicoAvatarPresets=mexicoPhotos.map(photo=>({...photo,es:photo.city,en:photo.city}));
 const AVATAR_ART={"jesus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><circle cx=\"50\" cy=\"32\" r=\"25\" fill=\"none\" stroke=\"#777\"/><path d=\"M20 96 Q23 64 39 62 L61 62 Q80 65 84 96\" fill=\"#aaa\"/><path d=\"M28 55 Q14 10 50 9 Q85 10 72 59 L61 67 L38 66Z\" fill=\"#333\"/><ellipse cx=\"50\" cy=\"39\" rx=\"19\" ry=\"25\" fill=\"#ddd\"/><path d=\"M31 43 Q35 69 50 72 Q65 69 69 43 Q59 60 50 55 Q41 60 31 43\" fill=\"#555\"/><path d=\"M37 35h8m10 0h8M50 36l-3 10 6 1\" stroke=\"#333\" fill=\"none\"/></svg>","guadalupe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><ellipse cx=\"50\" cy=\"50\" rx=\"43\" ry=\"48\" fill=\"#aaa\"/><path d=\"M50 5 Q18 30 12 94 H88 Q80 30 50 5\" fill=\"#444\"/><path d=\"M50 18 Q34 39 27 94 H73 Q65 39 50 18\" fill=\"#ddd\"/><ellipse cx=\"50\" cy=\"31\" rx=\"11\" ry=\"15\" fill=\"#eee\"/><path d=\"M39 52 L50 65 61 48 M50 65V83\" stroke=\"#555\" stroke-width=\"4\" fill=\"none\"/><path d=\"M22 45l4 4m48-4l4 4M20 70l4 4m52-4l4 4\" stroke=\"#fff\" stroke-width=\"2\"/></svg>","michael":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M44 45 Q5 5 5 50 Q10 80 40 70 M56 45 Q95 5 95 50 Q90 80 60 70\" fill=\"#bbb\" stroke=\"#555\"/><circle cx=\"50\" cy=\"22\" r=\"15\" fill=\"#ddd\" stroke=\"#555\"/><path d=\"M35 40H65L72 72 60 92H40L28 72Z\" fill=\"#777\" stroke=\"#222\"/><path d=\"M76 10L83 13 63 79 57 76Z\" fill=\"#333\"/><path d=\"M55 66L72 72\" stroke=\"#222\" stroke-width=\"5\"/></svg>","cross":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M42 8H58V34H84V50H58V92H42V50H16V34H42Z\" fill=\"#333\" stroke=\"#777\" stroke-width=\"2\"/></svg>","prayer":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M18 95L30 66 39 49 43 15 Q48 6 50 17 L50 53 57 66 43 95Z\" fill=\"#bbb\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M82 95L70 66 61 49 57 15 Q52 6 50 17 L50 53 43 66 57 95Z\" fill=\"#ddd\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M30 66Q50 92 70 66\" fill=\"none\" stroke=\"#333\" stroke-width=\"3\" stroke-dasharray=\"2 4\"/><path d=\"M50 83v14m-5-9h10\" stroke=\"#333\" stroke-width=\"2\"/></svg>"};
 Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">El Señor es</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">mi pastor,</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada me falta.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 23,1</text></svg>","phil413":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Todo lo puedo</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en aquel que</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">me fortalece.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Filipenses 4,13</text></svg>","john146":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Yo soy el camino,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">la verdad</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">y la vida.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Juan 14,6</text></svg>","ps912":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Dios mío,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en quien</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">confío.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 91,2</text></svg>","luke137":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Para Dios</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada es</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">imposible.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Lucas 1,37</text></svg>"});
 
@@ -1431,7 +1468,8 @@ function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
   const { COLORS, styles } = useContext(AppThemeContext);
   const id=preset||user?.user_metadata?.avatar_preset;
   const image=religiousImages.find(entry=>entry.id===id)?.image
-    ?? landscapePresets.find(entry=>entry.id===id)?.image;
+    ?? landscapePresets.find(entry=>entry.id===id)?.image
+    ?? mexicoAvatarPresets.find(entry=>entry.id===id)?.image;
   const prayer=prayerCards.find(card=>card.id===id);
   const xml=prayer?prayerArtwork(prayer,language==='es'?'es':'en',COLORS.light?COLORS:undefined):Object.hasOwn(AVATAR_ART,id)?AVATAR_ART[id]:null;
   const url=user?.user_metadata?.avatar_url;
