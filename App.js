@@ -103,7 +103,9 @@ function Marketplace() {
   }
   const [user, setUser] = useState(null);
   const [membership,setMembership]=useState(null);
-  const benefits=membership?.userId===user?.id?membership?.benefits:null;
+  const rawBenefits=membership?.userId===user?.id?membership?.benefits:null;
+  const benefitRecord=Array.isArray(rawBenefits)?rawBenefits[0]:rawBenefits;
+  const benefits=benefitRecord?{...benefitRecord,premium:benefitRecord.premium===true||benefitRecord.owner===true}:null;
   const language=isPremiumLanguage(preferredLanguage)&&!benefits?.premium?'en':preferredLanguage;
   const [languageQuery,setLanguageQuery]=useState('');
   const photoLimit=benefits?.premium?25:11;
@@ -1492,7 +1494,7 @@ function ThemeCatalog({say,premium}){
  <TouchableOpacity onPress={()=>setDraft('')}><Text style={styles.bodyText}>◈ {say('Tema original negro y dorado','Original black and gold theme')}</Text></TouchableOpacity>
  <Text style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text><CountryArt id={draft} height={130}/>
  <View style={{backgroundColor:preview.bg,borderColor:preview.green,borderWidth:2,borderRadius:18,padding:14,gap:10}}><Text style={{color:preview.navy,fontSize:22,fontWeight:'900'}}>Mercado<Text style={{color:preview.green}}>USA</Text></Text><View style={{backgroundColor:preview.white,padding:10,borderRadius:10}}><Text style={{color:preview.muted}}>⌕ {say('Buscar productos','Search products')}</Text></View><Text style={{color:preview.green,fontSize:22}}>⌂     ♡     ☏     ♙</Text><View style={{backgroundColor:preview.white,padding:14,borderRadius:12}}><Text style={{color:preview.navy}}>{say('Ejemplo de publicación','Sample listing')}</Text><Text style={{color:preview.green,fontWeight:'800'}}>$120</Text></View></View>
- <TouchableOpacity disabled={!premium&&!!draft} onPress={()=>chooseTheme(draft||'')} style={[styles.primaryButton,{opacity:!premium&&draft?.length?0.5:1}]}><Text style={styles.primaryText}>{!premium&&draft?say('Desbloquear con Premium','Unlock with Premium'):say('Aplicar cambios','Apply changes')}</Text></TouchableOpacity>
+ <TouchableOpacity accessibilityRole="button" onPress={()=>{if(draft&&!premium){Alert.alert(say('Acceso Premium','Premium access'),say('No se ha confirmado tu acceso Premium. Si ya tienes acceso, vuelve a iniciar sesión para actualizarlo.','Your Premium access has not been confirmed. If you already have access, sign in again to refresh it.'));return;}chooseTheme(draft||'');}} style={styles.primaryButton}><Text style={styles.primaryText}>{say('Aplicar tema','Apply theme')}</Text></TouchableOpacity>
  <TouchableOpacity onPress={()=>{setDraft('');chooseTheme('');}} style={{padding:15,borderWidth:1,borderColor:COLORS.green,borderRadius:16}}><Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Restaurar tema original','Restore original theme')}</Text></TouchableOpacity>
  </View>;
 }
