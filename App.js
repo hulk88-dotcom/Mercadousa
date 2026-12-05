@@ -29,6 +29,7 @@ import { conversationFields, reviewPayload, sellerProfileFields, formatSellerReg
 import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories, 'Professional Services'];
 const AppThemeContext = React.createContext(null);
+const LIGHT_COLORS={navy:'#161C19',green:'#14543D',bg:'#FFFFFF',muted:'#52645A',line:'#DCE5DF',white:'#F7FAF8',light:true};
 const DEFAULT_COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
@@ -94,7 +95,7 @@ function AccountInfo({user,say,onSaved}){
 }
 
 function Marketplace() {
-  const { COLORS, styles, themeId } = useContext(AppThemeContext);
+  const { COLORS, styles, themeId, chooseTheme } = useContext(AppThemeContext);
   const [preferredLanguage, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'||isPremiumLanguage(value)))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
   function changeLanguage(next) {
@@ -427,7 +428,7 @@ const [newPassword, setNewPassword] = useState('');
   const [avatarOpen,setAvatarOpen]=useState(false);
   const [avatarPreview,setAvatarPreview]=useState(false);
   const avatarWindow=useWindowDimensions();
-  const chatAppearance=countryColors(themeId)?{...baseChatAppearance,background:COLORS.bg,received:COLORS.white,sent:COLORS.green,color:COLORS.navy,sentText:'#111111'}:baseChatAppearance;
+  const chatAppearance=COLORS.light?{...baseChatAppearance,background:'#FFFFFF',received:'#E8F2EC',sent:'#14543D',color:'#161C19',sentText:'#FFFFFF',pattern:0}:countryColors(themeId)?{...baseChatAppearance,background:COLORS.bg,received:COLORS.white,sent:COLORS.green,color:COLORS.navy,sentText:'#111111'}:baseChatAppearance;
   const [avatarGroup,setAvatarGroup]=useState('religious');
   const avatarSaving=useRef(false);
   const chatScroll=useRef(null);
@@ -824,7 +825,7 @@ image_urls: imageUrls, ...coords
 
   return (
     <SafeAreaView style={[styles.safe,fullChat&&{backgroundColor:chatAppearance.background}]}>
-      <StatusBar style={fullChat&&lightChat?"dark":"light"}/>
+      <StatusBar style={COLORS.light||fullChat&&lightChat?"dark":"light"}/>
       {!fullChat&&<Header/>}{!fullChat&&<CountryArt id={themeId} height={tab==='home'?72:tab==='profile'?60:44} section={tab}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
@@ -924,6 +925,7 @@ image_urls: imageUrls, ...coords
               ['☏',say('Conversaciones','Conversations'),say('Contacta con compradores','Contact buyers'),()=>user?setTab('messages'):setAuthOpen(true)]
             ]],
             [say('Preferencias','Preferences'),[
+              ['☀',say('Apariencia','Appearance'),say('Tema claro u original · Gratis','Light or original theme · Free'),()=>openSettingsChild('appearance')],
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Personalización y beneficios exclusivos','Customization and exclusive benefits'),()=>setProfilePage('premium')],
               ['♡',say('Mis favoritos','My favorites'),say('Artículos guardados','Saved items'),()=>setTab('favorites')],
               ['♬',say('Notificaciones','Notifications'),say('Sonido y vibración','Sound and vibration'),()=>setProfilePage('notifications')],
@@ -960,6 +962,7 @@ image_urls: imageUrls, ...coords
                 </TouchableOpacity>
           {user&&profilePage==='premium'&&<PremiumSettings key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
+          {profilePage==='appearance'&&<View style={{gap:12}}><Text style={styles.sectionTitle}>{say('Apariencia','Appearance')}</Text>{[['light-modern',say('Blanco moderno','Modern white')],['',say('Negro y dorado original','Original black and gold')]].map(([id,label])=><TouchableOpacity key={id} accessibilityRole="button" onPress={()=>chooseTheme(id)} style={[styles.secondaryButton,{borderColor:(themeId||'')===id?COLORS.green:COLORS.line,borderWidth:2}]}><Text style={styles.secondaryText}>{label}{(themeId||'')===id?' ✓':''}</Text></TouchableOpacity>)}</View>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
@@ -1083,7 +1086,7 @@ image_urls: imageUrls, ...coords
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
-  <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
+  <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color={COLORS.light?"#FFFFFF":"#121212"}/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => user?setTab('messages'):setAuthOpen(true)}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>}
@@ -1520,10 +1523,10 @@ function ThemeCatalog({say,premium}){
  const [expanded,setExpanded]=useState(false);
  const [custom,setCustom]=useState(false);
  const flags=['🇺🇸','🇲🇽','◈','🇬🇹','🇸🇻','🇭🇳','🇳🇮','🇨🇷','🇵🇦','🇨🇴','🇻🇪','🇪🇨','🇵🇪','🇧🇴','🇨🇱','🇦🇷','🇧🇷','🇩🇴','🇨🇺','🇵🇷','🇺🇾'];
- const preview=countryColors(draft)||themes.find(t=>t.id===draft)?.colors||DEFAULT_COLORS;
+ const preview=(draft==='light-modern'?LIGHT_COLORS:null)||countryColors(draft)||themes.find(t=>t.id===draft)?.colors||DEFAULT_COLORS;
  const pick=(g,n)=>setDraft(g[1]+':'+n);
  return <View style={{gap:12}}>
- <Text style={styles.sectionTitle}>♛ {say('Temas Premium','Premium themes')}</Text>
+ <TouchableOpacity onPress={()=>setDraft('light-modern')} style={{backgroundColor:'#FFFFFF',borderWidth:2,borderColor:draft==='light-modern'?'#14543D':'#DCE5DF',borderRadius:16,padding:16}}><Text style={{color:'#14543D',fontSize:20,fontWeight:'800'}}>☀ {say('Blanco moderno · Gratis','Modern white · Free')}</Text><Text style={{color:'#161C19'}}>{say('Blanco, negro y verde oscuro','White, black and dark green')}</Text></TouchableOpacity><Text style={styles.sectionTitle}>♛ {say('Temas Premium','Premium themes')}</Text>
  {APP_THEME_GROUPS.slice(0,2).map((g,i)=><View key={g[1]} style={{backgroundColor:g[2],borderColor:draft===(i===0?'country-us':'country-mx')?'#FFD65A':'#777',borderWidth:2,borderRadius:18,overflow:'hidden',padding:14,gap:8}}>
  <TouchableOpacity accessibilityRole="button" onPress={()=>setDraft(i===0?'country-us':'country-mx')}><CountryArt id={i===0?'country-us':'country-mx'} height={110}/><Text style={{fontSize:40,color:'#fff'}}>{flags[i]} {i===0?'🗽':'🌵'}</Text><Text style={{color:'#fff',fontSize:21,fontWeight:'800'}}>{say(g[0],g[1])}</Text><Text style={{color:'#fff'}}>{say('Tema especial · colores y cultura','Special theme · colors and culture')}</Text></TouchableOpacity>
 </View>)}
@@ -1532,7 +1535,7 @@ function ThemeCatalog({say,premium}){
  <TouchableOpacity onPress={()=>setDraft('')}><Text style={styles.bodyText}>◈ {say('Tema original negro y dorado','Original black and gold theme')}</Text></TouchableOpacity>
  <Text style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text><CountryArt id={draft} height={130}/>
  <View style={{backgroundColor:preview.bg,borderColor:preview.green,borderWidth:2,borderRadius:18,padding:14,gap:10}}><Text style={{color:preview.navy,fontSize:22,fontWeight:'900'}}>Mercado<Text style={{color:preview.green}}>USA</Text></Text><View style={{backgroundColor:preview.white,padding:10,borderRadius:10}}><Text style={{color:preview.muted}}>⌕ {say('Buscar productos','Search products')}</Text></View><Text style={{color:preview.green,fontSize:22}}>⌂     ♡     ☏     ♙</Text><View style={{backgroundColor:preview.white,padding:14,borderRadius:12}}><Text style={{color:preview.navy}}>{say('Ejemplo de publicación','Sample listing')}</Text><Text style={{color:preview.green,fontWeight:'800'}}>$120</Text></View></View>
- <TouchableOpacity accessibilityRole="button" onPress={()=>{if(draft&&!premium){Alert.alert(say('Acceso Premium','Premium access'),say('No se ha confirmado tu acceso Premium. Si ya tienes acceso, vuelve a iniciar sesión para actualizarlo.','Your Premium access has not been confirmed. If you already have access, sign in again to refresh it.'));return;}chooseTheme(draft||'');}} style={styles.primaryButton}><Text style={styles.primaryText}>{say('Aplicar tema','Apply theme')}</Text></TouchableOpacity>
+ <TouchableOpacity accessibilityRole="button" onPress={()=>{if(draft&&draft!=='light-modern'&&!premium){Alert.alert(say('Acceso Premium','Premium access'),say('No se ha confirmado tu acceso Premium. Si ya tienes acceso, vuelve a iniciar sesión para actualizarlo.','Your Premium access has not been confirmed. If you already have access, sign in again to refresh it.'));return;}chooseTheme(draft||'');}} style={styles.primaryButton}><Text style={styles.primaryText}>{say('Aplicar tema','Apply theme')}</Text></TouchableOpacity>
  <TouchableOpacity onPress={()=>{setDraft('');chooseTheme('');}} style={{padding:15,borderWidth:1,borderColor:COLORS.green,borderRadius:16}}><Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Restaurar tema original','Restore original theme')}</Text></TouchableOpacity>
  </View>;
 }
@@ -1676,7 +1679,7 @@ const createStyles = COLORS => StyleSheet.create({
   distanceOptions:{flexDirection:'row',flexWrap:'wrap',gap:6},
   distancePill:{marginRight:0,marginBottom:0,minWidth:44,minHeight:44,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},
   clearLocation:{padding:8,minHeight:44,justifyContent:'center'},
-  modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#181818'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:'#121212',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
+  modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#181818'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:COLORS.light?'#E8F2EC':'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:COLORS.light?'#FFFFFF':'#121212',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
 });
 
 let showAppAlert=null;
@@ -1690,7 +1693,7 @@ function ThemeProvider({children}) {
     AsyncStorage.getItem('mercadousa.theme').then(id => { if (active) setThemeId(current => current ?? id); }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const colors = countryColors(themeId)||themes.find(theme => theme.id === themeId)?.colors || DEFAULT_COLORS;
+  const colors = (themeId==='light-modern'?LIGHT_COLORS:null)||countryColors(themeId)||themes.find(theme => theme.id === themeId)?.colors || DEFAULT_COLORS;
   const context = useMemo(() => ({
     themeId,
     COLORS: colors,
