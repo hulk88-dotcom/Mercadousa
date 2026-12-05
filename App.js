@@ -1512,10 +1512,10 @@ function ChatListingCard({thread,say,onOpen}){
  useEffect(()=>{let active=true;setListing(null);supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle().then(({data,error})=>{if(active&&!error)setListing(data);}).catch(()=>{});return()=>{active=false;};},[thread.listing_id]);
  const item=listing||thread.listing;
  async function open(){if(loading)return;setLoading(true);try{const {data,error}=await supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle();if(error||!data)throw new Error(say('Publicación no disponible','Listing unavailable'));onOpen(data);}catch(e){Alert.alert(say('Aviso','Notice'),e.message);}finally{setLoading(false);}}
- return <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:'#191919',borderWidth:1,borderColor:COLORS.green,borderRadius:12,padding:6,marginVertical:5}}>
- <ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:44,height:44,borderRadius:7,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
- <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:COLORS.navy,fontSize:15,fontWeight:'800'}}>{item.title}</Text>{item.price!=null&&<Text style={{color:COLORS.green,fontSize:15,fontWeight:'800'}}>{Number(item.price)===0?say('GRATIS','FREE'):money(item.price)}</Text>}</View>
- <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={open} style={{borderWidth:1,borderColor:COLORS.green,borderRadius:8,paddingHorizontal:8,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:4}}><Text style={{color:COLORS.green,fontSize:11,fontWeight:'700'}}>{say('Ver publicación','View listing')}</Text><Ionicons name="open-outline" size={13} color={COLORS.green}/></TouchableOpacity></View>;
+ return <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:'#191919',borderWidth:1,borderColor:'#C39A47',borderRadius:16,padding:8,marginVertical:5}}>
+ <ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:48,height:48,borderRadius:10,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
+ <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:'#FFFFFF',fontSize:15,fontWeight:'800'}}>{item.title}</Text>{item.price!=null&&<Text style={{color:'#E7BA52',fontSize:15,fontWeight:'800'}}>{Number(item.price)===0?say('GRATIS','FREE'):money(item.price)}</Text>}</View>
+ <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={open} style={{borderWidth:1,borderColor:'#C39A47',borderRadius:8,paddingHorizontal:8,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:4}}><Text style={{color:'#E7BA52',fontSize:11,fontWeight:'700'}}>{say('Ver publicación','View listing')}</Text><Ionicons name="open-outline" size={13} color={COLORS.green}/></TouchableOpacity></View>;
 }
 
 function ConversationCard({conversation,userId,say,onOpen,unread=0}){
