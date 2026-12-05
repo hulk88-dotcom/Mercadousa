@@ -25,7 +25,7 @@ export function hasCoordinates(item) {
     Math.abs(Number(item.latitude)) <= 90 && Math.abs(Number(item.longitude)) <= 180;
 }
 
-export default function CompactMap({ origin, radius, listings, onSelect, onDrag, say, expanded=false }) {
+export default function CompactMap({ origin, radius, listings, onSelect, onDrag, say, colors, expanded=false }) {
   const initialZoom = origin ? clamp(Math.floor(Math.log2(2800 / radius)), 4, MAX_ZOOM) : 3;
   const [camera, setCamera] = useState(() => ({ ...mapPoint(origin || USA, initialZoom), zoom: initialZoom }));
   const [width, setWidth] = useState(0);
@@ -117,30 +117,34 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
   const [index, setIndex] = useState(0);
   const selected = listings.find(item => item.id === selectedItems[index % selectedItems.length]);
 
+  const light = colors?.light;
+  const controlStyle = [styles.control, light && { backgroundColor: colors.white }];
+  const labelStyle = [styles.lightText, light && { color: colors.green }];
+
   return (
     <View style={expanded?{flex:1}:undefined}>
       <View style={[styles.map,expanded&&{flex:1,height:undefined}]} onLayout={event => {setWidth(event.nativeEvent.layout.width);setHeight(event.nativeEvent.layout.height);}} {...pan.panHandlers}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {tiles}
           {center && <>
-            <View style={[styles.area, { left: center.x - radiusPixels, top: center.y - radiusPixels, width: radiusPixels * 2, height: radiusPixels * 2, borderRadius: radiusPixels }]}/>
+            <View style={[styles.area, light && {backgroundColor: '#14543D33', borderColor: colors.green}, { left: center.x - radiusPixels, top: center.y - radiusPixels, width: radiusPixels * 2, height: radiusPixels * 2, borderRadius: radiusPixels }]}/>
             <View style={[styles.center, { left: center.x - 5, top: center.y - 5 }]}/>
           </>}
         </View>
         {[...groups].map(([key, { point, items }]) => (
-          <Pressable key={key} style={[styles.pin, { left: point.x - 16, top: point.y - 16 }]}
+          <Pressable key={key} style={[styles.pin, light && {backgroundColor: colors.green, borderColor: colors.green}, { left: point.x - 16, top: point.y - 16 }]}
             accessibilityRole="button" accessibilityLabel={items.length === 1 ? items[0].title : `${items.length} ${say('anuncios', 'listings')}`}
             onPress={() => { setSelection(items.map(item => item.id)); setIndex(0); }}>
-            <Text style={styles.darkText}>{items.length > 1 ? items.length : '⌖'}</Text>
+            <Text style={[styles.darkText, light && {color: colors.onAccent}]}>{items.length > 1 ? items.length : '⌖'}</Text>
           </Pressable>
         ))}
         <View style={styles.controls}>
-          <Pressable style={styles.control} accessibilityRole="button" accessibilityLabel={say('Acercar', 'Zoom in')}
-            disabled={camera.zoom === MAX_ZOOM} onPress={() => zoomBy(1)}><Text style={styles.lightText}>+</Text></Pressable>
-          <Pressable style={styles.control} accessibilityRole="button" accessibilityLabel={say('Alejar', 'Zoom out')}
-            disabled={camera.zoom === MIN_ZOOM} onPress={() => zoomBy(-1)}><Text style={styles.lightText}>−</Text></Pressable>
-          <Pressable style={styles.control} accessibilityRole="button" accessibilityLabel={say('Centrar mapa', 'Center map')}
-            onPress={() => move({ ...mapPoint(origin || USA, initialZoom), zoom: initialZoom })}><Text style={styles.lightText}>⌖</Text></Pressable>
+          <Pressable style={controlStyle} accessibilityRole="button" accessibilityLabel={say('Acercar', 'Zoom in')}
+            disabled={camera.zoom === MAX_ZOOM} onPress={() => zoomBy(1)}><Text style={labelStyle}>+</Text></Pressable>
+          <Pressable style={controlStyle} accessibilityRole="button" accessibilityLabel={say('Alejar', 'Zoom out')}
+            disabled={camera.zoom === MIN_ZOOM} onPress={() => zoomBy(-1)}><Text style={labelStyle}>−</Text></Pressable>
+          <Pressable style={controlStyle} accessibilityRole="button" accessibilityLabel={say('Centrar mapa', 'Center map')}
+            onPress={() => move({ ...mapPoint(origin || USA, initialZoom), zoom: initialZoom })}><Text style={labelStyle}>⌖</Text></Pressable>
         </View>
         <Pressable style={styles.attribution} accessibilityRole="link" onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => {})}>
           <Text style={styles.credit}>© OpenStreetMap</Text>
@@ -148,11 +152,11 @@ export default function CompactMap({ origin, radius, listings, onSelect, onDrag,
       </View>
       {selected && <View style={styles.result}>
         <Pressable style={styles.resultTitle} accessibilityRole="button" onPress={() => onSelect(selected)}>
-          <Text numberOfLines={2} style={styles.lightText}>{selected.title} ›</Text>
+          <Text numberOfLines={2} style={labelStyle}>{selected.title} ›</Text>
         </Pressable>
-        {selectedItems.length > 1 && <Pressable style={styles.control} accessibilityRole="button"
+        {selectedItems.length > 1 && <Pressable style={controlStyle} accessibilityRole="button"
           accessibilityLabel={say('Siguiente anuncio', 'Next listing')} onPress={() => setIndex(value => value + 1)}>
-          <Text style={styles.lightText}>{index % selectedItems.length + 1}/{selectedItems.length} ›</Text>
+          <Text style={labelStyle}>{index % selectedItems.length + 1}/{selectedItems.length} ›</Text>
         </Pressable>}
       </View>}
     </View>

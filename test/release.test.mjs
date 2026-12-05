@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 14', () => {
+test('Android keeps the existing package ID and advances to versionCode 15', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.1');
+  assert.equal(expo.version, '1.3.2');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 14);
+  assert.equal(expo.android.versionCode, 15);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -121,9 +121,15 @@ test('religious gallery bundles 20 distinct illustrations and ten bilingual pray
   const ids = new Set(prayerCards.map(card => card.id));
   assert.equal(ids.size, 10);
   for (const id of ['trust', 'peace', 'mary', 'faith', 'thanks']) assert.ok(ids.has(id));
+  const light = { white: "#F7FAF8", green: "#14543D", navy: "#161C19" };
+  assert.match(app, /entries=\{prayerCards\}.*selected=\{user\?\.user_metadata\?\.avatar_preset\}/);
   for (const card of prayerCards) {
     assert.ok(card.es && card.en && card.esLines.length && card.enLines.length);
     assert.notEqual(prayerArtwork(card, 'es'), prayerArtwork(card, 'en'));
+    const artwork = prayerArtwork(card, 'es', light);
+    assert.ok(artwork.includes(card.esLines[0]));
+    assert.ok(artwork.includes(`fill="${light.white}"`));
+    assert.ok(artwork.includes(`stroke="${light.green}"`));
     assert.match(prayerArtwork(card, 'en'), /viewBox="0 0 100 100"/);
   }
 });

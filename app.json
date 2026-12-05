@@ -4,11 +4,11 @@
     "slug": "mercadousa",
     "scheme": "mercadousa",
     "owner": "mercadousa-app",
-    "version": "1.3.1",
+    "version": "1.3.2",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "splash": {
-      "backgroundColor": "#121212"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.tumarca.mercadousa",
-      "versionCode": 14
+      "versionCode": 15
     },
     "plugins": [
       ["expo-image-picker", {"cameraPermission": "MercadoUSA uses the camera to take photos for your conversations."}],
@@ -34,7 +34,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#D4AF37",
+          "color": "#14543D",
           "defaultChannel": "mercadousa-messages"
         }
       ]

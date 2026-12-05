@@ -21,12 +21,12 @@ export const prayerCards = [
     esLines: ['Señor, guía', 'mis pasos', 'con tu luz.'], enLines: ['Lord, guide', 'my steps with', 'Your light.'] },
 ];
 
-export function prayerArtwork(card, language) {
+export function prayerArtwork(card, language, colors) {
   const lines = language === 'en' ? card.enLines : card.esLines;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-    <rect width="100" height="100" fill="#151515"/>
-    <rect x="4" y="4" width="92" height="92" rx="5" fill="none" stroke="#D4AF37"/>
-    <path d="M50 12v20m-8-12h16" stroke="#eee" stroke-width="2"/>
-    ${lines.map((line, index) => `<text x="50" y="${50 + index * 13}" text-anchor="middle" font-size="9" fill="#fff">${line}</text>`).join('')}
+    <rect width="100" height="100" fill="${colors?.white ?? '#151515'}"/>
+    <rect x="4" y="4" width="92" height="92" rx="5" fill="none" stroke="${colors?.green ?? '#D4AF37'}"/>
+    <path d="M50 12v20m-8-12h16" stroke="${colors?.green ?? '#eee'}" stroke-width="2"/>
+    ${lines.map((line, index) => `<text x="50" y="${50 + index * 13}" text-anchor="middle" font-size="9" fill="${colors?.navy ?? '#fff'}">${line}</text>`).join('')}
   </svg>`;
 }

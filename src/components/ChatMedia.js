@@ -28,7 +28,7 @@ export async function sendChatMedia(threadId, senderId, uri, kind, encoded) {
   if (error) throw error;
 }
 
-export function ChatMediaTools({ say, send, disabled, accent }) {
+export function ChatMediaTools({ say, send, disabled, accent, showAlert = Alert.alert, surface = '#191713', line = '#80652D' }) {
   const [mode, setMode] = useState('');
   const pending = useRef(false);
   const recorder = useRef(null);
@@ -49,7 +49,7 @@ export function ChatMediaTools({ say, send, disabled, accent }) {
     if (pending.current || disabled) return;
     pending.current = true;
     try { await action(); }
-    catch (error) { if (alive.current) Alert.alert(say('Adjunto', 'Attachment'), error.message); }
+    catch (error) { if (alive.current) showAlert(say('Adjunto', 'Attachment'), error.message); }
     finally { pending.current = false; }
   }
 
@@ -95,7 +95,7 @@ export function ChatMediaTools({ say, send, disabled, accent }) {
     timer.current = setTimeout(() => run(() => finish(false)), 120000);
   }
 
-  const button = (label, action, glyph) => <TouchableOpacity key={label} accessibilityRole="button" disabled={disabled} onPress={() => run(action)} style={{minWidth:44,minHeight:44,paddingVertical:4,paddingHorizontal:10,alignItems:'center',borderWidth:1,borderColor:'#80652D',borderRadius:14,backgroundColor:'#191713'}}>
+  const button = (label, action, glyph) => <TouchableOpacity key={label} accessibilityRole="button" disabled={disabled} onPress={() => run(action)} style={{minWidth:44,minHeight:44,paddingVertical:4,paddingHorizontal:10,alignItems:'center',borderWidth:1,borderColor:line,borderRadius:14,backgroundColor:surface}}>
     {glyph&&<Text style={{color:accent,fontSize:17,marginBottom:0}}>{glyph}</Text>}<Text numberOfLines={2} style={{color: accent, fontWeight: '600',fontSize:10,textAlign:'center'}}>{label}</Text>
   </TouchableOpacity>;
 
@@ -111,7 +111,7 @@ export function ChatMediaTools({ say, send, disabled, accent }) {
   </View>;
 }
 
-export function ChatMedia({ message, say, color }) {
+export function ChatMedia({ message, say, color, showAlert = Alert.alert, surface = '#000', ink = '#fff' }) {
   const [url, setUrl] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -152,7 +152,7 @@ export function ChatMedia({ message, say, color }) {
       if (!mounted.current) { await player.unloadAsync(); return; }
       sound.current = player;
       setPlaying(true);
-    } catch (error) { if (mounted.current) Alert.alert(say('Audio', 'Audio'), error.message); }
+    } catch (error) { if (mounted.current) showAlert(say('Audio', 'Audio'), error.message); }
     finally { pending.current = false; }
   }
 
@@ -166,8 +166,8 @@ export function ChatMedia({ message, say, color }) {
       <Image source={image} resizeMode="contain" style={{width: 190, height: 150}}/>
     </TouchableOpacity>
     <Modal visible={open} onRequestClose={() => setOpen(false)}>
-      <View style={{flex: 1, backgroundColor: '#000', padding: 16}}>
-        <TouchableOpacity accessibilityRole="button" onPress={() => setOpen(false)}><Text style={{color: '#fff', padding: 16}}>{say('Cerrar', 'Close')}</Text></TouchableOpacity>
+      <View style={{flex: 1, backgroundColor: surface, padding: 16}}>
+        <TouchableOpacity accessibilityRole="button" onPress={() => setOpen(false)}><Text style={{color: ink, padding: 16}}>{say('Cerrar', 'Close')}</Text></TouchableOpacity>
         <Image source={image} resizeMode="contain" style={{width: '100%', flex: 1}}/>
       </View>
     </Modal>

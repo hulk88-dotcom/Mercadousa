@@ -30,23 +30,31 @@ import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories, 'Professional Services'];
 const AppThemeContext = React.createContext(null);
 const LIGHT_COLORS={navy:'#161C19',green:'#14543D',bg:'#FFFFFF',muted:'#52645A',line:'#DCE5DF',white:'#F7FAF8',light:true};
+const LIGHT_THEME = 'light-modern';
+const THEME_STORAGE_KEY = 'mercadousa.theme';
 const DEFAULT_COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
 
 export default function App() {
+  return <SafeAreaProvider><ThemeProvider><AppContent/></ThemeProvider></SafeAreaProvider>;
+}
+
+function AppContent() {
+  const {COLORS, themeId} = useContext(AppThemeContext);
   const [starting,setStarting]=useState(true);
   useEffect(()=>{
     const timer=setTimeout(()=>setStarting(false),3000);
     return ()=>clearTimeout(timer);
   },[]);
-  return <SafeAreaProvider>{starting?<View style={{flex:1,backgroundColor:DEFAULT_COLORS.bg,alignItems:'center',justifyContent:'center'}}>
-    <StatusBar style="light"/>
+  return starting || themeId===null ? <View style={{flex:1,backgroundColor:COLORS.bg,alignItems:'center',justifyContent:'center'}}>
+    <StatusBar style={COLORS.light ? "dark" : "light"}/>
     <Image source={require('./a_square_app_icon_logo_with_rounded_corners_a_ric.png')} accessibilityLabel="MercadoUSA" resizeMode="contain" style={{width:180,height:180,borderRadius:24}}/>
-  </View>:<ThemeProvider><Marketplace /></ThemeProvider>}</SafeAreaProvider>;
+  </View> : <Marketplace/>;
 }
 
 function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
+ const {COLORS}=useContext(AppThemeContext);
  const {width,height}=useWindowDimensions();
  const [index,setIndex]=useState(initialIndex);
  const [zoom,setZoom]=useState(1);
@@ -55,17 +63,17 @@ function FullPhotoGallery({photos,initialIndex,onClose,closeLabel}){
  const scroll=useRef(null);
  const distance=t=>Math.hypot(t[0].pageX-t[1].pageX,t[0].pageY-t[1].pageY);
  const reset=()=>{setZoom(1);setOffset({x:0,y:0});gesture.current=null;};
- return <SafeAreaView style={{flex:1,backgroundColor:'#000'}}>
+ return <SafeAreaView style={{flex:1,backgroundColor:COLORS.bg}}>
  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:20,height:54}}>
- <Text style={{color:'#fff',fontSize:16}}>{index+1} / {photos.length}</Text>
- <TouchableOpacity accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={{padding:8}}><Text style={{color:'#fff',fontSize:32}}>×</Text></TouchableOpacity>
+ <Text style={{color:COLORS.navy,fontSize:16}}>{index+1} / {photos.length}</Text>
+ <TouchableOpacity accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={{padding:8}}><Text style={{color:COLORS.navy,fontSize:32}}>×</Text></TouchableOpacity>
  </View>
  <ScrollView ref={scroll} horizontal pagingEnabled scrollEnabled={zoom<=1} showsHorizontalScrollIndicator={false} contentOffset={{x:initialIndex*width,y:0}} onMomentumScrollEnd={e=>{setIndex(Math.max(0,Math.min(photos.length-1,Math.round(e.nativeEvent.contentOffset.x/width))));reset();}} style={{flex:1}}>
  {photos.map((uri,i)=><View key={i} style={{width,flex:1,overflow:'hidden',justifyContent:'center'}} onStartShouldSetResponder={e=>e.nativeEvent.touches.length>1} onMoveShouldSetResponderCapture={e=>e.nativeEvent.touches.length>1||zoom>1} onResponderTerminationRequest={()=>false} onResponderGrant={e=>{const t=e.nativeEvent.touches;gesture.current={distance:t.length>1?distance(t):0,zoom,x:t[0]?.pageX,y:t[0]?.pageY,offset};}} onResponderMove={e=>{const t=e.nativeEvent.touches,g=gesture.current;if(!g||!t.length)return;if(t.length>1){if(!g.distance){g.distance=distance(t);g.zoom=zoom;}const z=Math.max(1,Math.min(4,g.zoom*distance(t)/Math.max(1,g.distance)));setZoom(z);if(z===1)setOffset({x:0,y:0});}else if(zoom>1&&!g.distance){setOffset({x:Math.max(-width*(zoom-1)/2,Math.min(width*(zoom-1)/2,g.offset.x+t[0].pageX-g.x)),y:Math.max(-height*(zoom-1)/2,Math.min(height*(zoom-1)/2,g.offset.y+t[0].pageY-g.y))});}}} onResponderRelease={()=>{gesture.current=null;}} onResponderTerminate={()=>{gesture.current=null;}}>
  <Image source={{uri}} resizeMode="contain" style={{width,height:'100%',transform:i===index?[{translateX:offset.x},{translateY:offset.y},{scale:zoom}]:[]}}/>
  </View>)}
  </ScrollView>
- {zoom>1&&<TouchableOpacity onPress={reset} style={{alignSelf:'center',padding:12}}><Text style={{color:'#D4AF37'}}>1×</Text></TouchableOpacity>}
+ {zoom>1&&<TouchableOpacity onPress={reset} style={{alignSelf:'center',padding:12}}><Text style={{color:COLORS.green}}>1×</Text></TouchableOpacity>}
  </SafeAreaView>;
 }
 
@@ -135,8 +143,8 @@ function Marketplace() {
   const chatMode=chatLook.mode||'custom';
   const lightChat=chatMode==='light'||(chatMode==='auto'&&systemScheme==='light');
   const baseChatAppearance=chatMode==='custom'?chatLook:{...DEFAULT_CHAT_LOOK,mode:chatMode,...(lightChat?{pattern:null,background:'#F7F7F8',received:'#E5E7EB',color:'#202020'}:{})};
-  const chatInk=lightChat?'#202020':'#FFFFFF';
-  const chatMuted=lightChat?'#626262':'#AAAAAA';
+  const chatInk=COLORS.light?COLORS.navy:countryColors(themeId)?COLORS.navy:lightChat?'#202020':'#FFFFFF';
+  const chatMuted=COLORS.light||countryColors(themeId)?COLORS.muted:lightChat?'#626262':'#AAAAAA';
   const [salesEmojiOpen,setSalesEmojiOpen]=useState(false);
   useEffect(()=>{setSalesEmojiOpen(false);},[user?.id]);
   const lookOwner=useRef(null);
@@ -428,7 +436,7 @@ const [newPassword, setNewPassword] = useState('');
   const [avatarOpen,setAvatarOpen]=useState(false);
   const [avatarPreview,setAvatarPreview]=useState(false);
   const avatarWindow=useWindowDimensions();
-  const chatAppearance=COLORS.light?{...baseChatAppearance,background:'#FFFFFF',received:'#E8F2EC',sent:'#14543D',color:'#161C19',sentText:'#FFFFFF',pattern:0}:countryColors(themeId)?{...baseChatAppearance,background:COLORS.bg,received:COLORS.white,sent:COLORS.green,color:COLORS.navy,sentText:'#111111'}:baseChatAppearance;
+  const chatAppearance=COLORS.light?{...baseChatAppearance,background:COLORS.bg,received:'#E8F2EC',sent:COLORS.green,color:COLORS.navy,sentText:COLORS.onAccent,pattern:null}:countryColors(themeId)?{...baseChatAppearance,background:COLORS.bg,received:COLORS.white,sent:COLORS.green,color:COLORS.navy,sentText:'#111111'}:baseChatAppearance;
   const [avatarGroup,setAvatarGroup]=useState('religious');
   const avatarSaving=useRef(false);
   const chatScroll=useRef(null);
@@ -788,8 +796,13 @@ image_urls: imageUrls, ...coords
         <Text numberOfLines={1} adjustsFontSizeToFit style={styles.brand}>Mercado<Text style={{color: COLORS.green}}>USA</Text></Text>
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
-      <View style={{flexDirection:'row', alignItems:'center', gap:6}}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{if(!user){setAuthOpen(true);return;}setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#D4AF37" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="#202020"/></svg>'}/></TouchableOpacity>
+      <View style={{flexDirection:'row', alignItems:'center', gap:4}}>
+        <TouchableOpacity accessibilityRole="button"
+          accessibilityLabel={COLORS.light?say('Activar tema oscuro','Switch to dark theme'):say('Activar tema claro','Switch to light theme')}
+          onPress={()=>chooseTheme(COLORS.light?'':LIGHT_THEME)} style={styles.themeToggle}>
+          <SvgXml width={22} height={22} xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${COLORS.green}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${COLORS.light?'<path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4m11.2-11.2L19 5"/>'}</svg>`}/>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{if(!user){setAuthOpen(true);return;}setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${COLORS.green}" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="${COLORS.white}"/></svg>`}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
 <Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
 {unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
@@ -831,19 +844,19 @@ image_urls: imageUrls, ...coords
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
-  <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderBottomColor:lightChat?'#0002':'#fff2',marginBottom:10}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Volver','Back')} onPress={()=>{Keyboard.dismiss();setDraft('');setSalesEmojiOpen(false);setThread(null);}} style={{padding:8}}><Text style={{fontSize:28,color:chatInk}}>‹</Text></TouchableOpacity>
+  <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderBottomColor:COLORS.light?COLORS.line:lightChat?'#0002':'#fff2',marginBottom:10}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Volver','Back')} onPress={()=>{Keyboard.dismiss();setDraft('');setSalesEmojiOpen(false);setThread(null);}} style={{padding:8}}><Text style={{fontSize:28,color:chatInk}}>‹</Text></TouchableOpacity>
   {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4,flex:1}}>
     <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={46}/>
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:chatInk,fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:chatMuted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
   </TouchableOpacity>}<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Opciones de conversación','Conversation options')} onPress={()=>Alert.alert(say('Conversación','Conversation'),'', [{text:say('Ver perfil','View profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Valorar perfil','Review profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Cerrar','Close'),style:'cancel'}])} style={{padding:10}}><Text style={{color:chatInk,fontSize:25,fontWeight:'700'}}>⋯</Text></TouchableOpacity></View>
   {thread.listing && !chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
-  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}>{countryColors(themeId)?<View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0.32,justifyContent:'space-between'}}><CountryArt id={themeId} section="chat" height={180}/><CountryArt id={themeId} section="profile" height={150}/></View>:<ChatPattern index={chatAppearance.pattern}/>}<ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const date=m.created_at?new Date(m.created_at).toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:10,backgroundColor:'#252525',paddingHorizontal:12,paddingVertical:5,borderRadius:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32}/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,borderWidth:1,borderColor:own?'#B68A35':'#536171',backgroundColor:own?chatAppearance.sent:chatAppearance.received}}>{m.media_path ? <ChatMedia message={m} say={say} color={own?chatAppearance.sentText:chatAppearance.color}/> : <Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>}{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32}/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
-  <ChatMediaTools key={thread.id+':'+user.id} say={say} accent={'#E7BA52'} disabled={busy} send={async (uri,kind,encoded)=>{
+  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}>{countryColors(themeId)?<View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0.32,justifyContent:'space-between'}}><CountryArt id={themeId} section="chat" height={180}/><CountryArt id={themeId} section="profile" height={150}/></View>:<ChatPattern index={chatAppearance.pattern}/>}<ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const date=m.created_at?new Date(m.created_at).toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:10,backgroundColor:COLORS.light?COLORS.white:'#252525',paddingHorizontal:12,paddingVertical:5,borderRadius:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32}/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,borderWidth:1,borderColor:COLORS.light?own?COLORS.green:COLORS.line:own?'#B68A35':'#536171',backgroundColor:own?chatAppearance.sent:chatAppearance.received}}>{m.media_path ? <ChatMedia message={m} say={say} showAlert={Alert.alert} surface={COLORS.bg} ink={COLORS.navy} color={own?chatAppearance.sentText:chatAppearance.color}/> : <Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>}{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32}/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
+  <ChatMediaTools key={thread.id+':'+user.id} say={say} showAlert={Alert.alert} accent={COLORS.light?COLORS.green:'#E7BA52'} surface={COLORS.light?COLORS.white:undefined} line={COLORS.light?COLORS.line:undefined} disabled={busy} send={async (uri,kind,encoded)=>{
     await sendChatMedia(thread.id,user.id,uri,kind,encoded);
     if(currentThreadId.current===thread.id&&currentUserId.current===user.id) await refreshMessages();
   }}/>
-  {salesEmojiOpen&&<View style={{backgroundColor:lightChat?'#E5E7EB':'#202020',borderRadius:12,padding:8,maxHeight:180}}><Text style={{color:COLORS.green,fontWeight:'700',padding:4}}>{say('Emoticonos de ventas','Sales emojis')}</Text><ScrollView nestedScrollEnabled><View style={{flexDirection:'row',flexWrap:'wrap'}}>{['💰','🤝','🏷️','🛒','💵','✅','📍','🔒','🔥','⏰','📦','⭐','👍','🙏','💲','👑'].map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={e} onPress={()=>setDraft(v=>v+e)} style={{width:'25%',alignItems:'center',padding:8}}><Text style={{fontSize:26}}>{e}</Text></TouchableOpacity>)}</View></ScrollView></View>}
-  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderTopWidth:1,borderTopColor:lightChat?'#0002':'#fff2'}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><SvgXml width={27} height={27} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9h.01M15 9h.01"/></svg>'}/></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:16,borderRadius:22,marginBottom:0,maxHeight:90,paddingVertical:9,backgroundColor:lightChat?'#FFFFFF':'#191919',borderColor:'#80652D',color:chatInk}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={chatMuted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
+  {salesEmojiOpen&&<View style={{backgroundColor:COLORS.light?COLORS.white:lightChat?'#E5E7EB':'#202020',borderRadius:12,padding:8,maxHeight:180}}><Text style={{color:COLORS.green,fontWeight:'700',padding:4}}>{say('Emoticonos de ventas','Sales emojis')}</Text><ScrollView nestedScrollEnabled><View style={{flexDirection:'row',flexWrap:'wrap'}}>{['💰','🤝','🏷️','🛒','💵','✅','📍','🔒','🔥','⏰','📦','⭐','👍','🙏','💲','👑'].map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={e} onPress={()=>setDraft(v=>v+e)} style={{width:'25%',alignItems:'center',padding:8}}><Text style={{fontSize:26}}>{e}</Text></TouchableOpacity>)}</View></ScrollView></View>}
+  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderTopWidth:1,borderTopColor:COLORS.light?COLORS.line:lightChat?'#0002':'#fff2'}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><SvgXml width={27} height={27} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+COLORS.green+'" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9h.01M15 9h.01"/></svg>'}/></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:16,borderRadius:22,marginBottom:0,maxHeight:90,paddingVertical:9,backgroundColor:COLORS.light?COLORS.white:lightChat?'#FFFFFF':'#191919',borderColor:COLORS.light?COLORS.line:'#80652D',color:chatInk}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={chatMuted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color={COLORS.onAccent}/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' && !user ? (
@@ -869,8 +882,8 @@ image_urls: imageUrls, ...coords
               </TouchableOpacity>
             </View>
             <Modal visible={avatarPreview} animationType="fade" onRequestClose={()=>setAvatarPreview(false)}>
-              <SafeAreaView style={{flex:1,backgroundColor:'#000'}}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setAvatarPreview(false)} style={{alignSelf:'flex-end',padding:18}}><Text style={{color:'#fff',fontSize:32}}>×</Text></TouchableOpacity>
+              <SafeAreaView style={{flex:1,backgroundColor:COLORS.bg}}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setAvatarPreview(false)} style={{alignSelf:'flex-end',padding:18}}><Text style={{color:COLORS.navy,fontSize:32}}>×</Text></TouchableOpacity>
                 <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
                   <AvatarArt user={user} square contain language={language} size={Math.max(96,Math.min(avatarWindow.width-24,avatarWindow.height-120))}/>
                 </View>
@@ -878,8 +891,8 @@ image_urls: imageUrls, ...coords
             </Modal>
             <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
               <SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:12,paddingVertical:8}}>
-                <View style={{flex:1,backgroundColor:'#202020',borderRadius:20,padding:12,minHeight:0,overflow:'hidden'}}>
-                  <Text style={{color:'#fff',fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
+                <View style={{flex:1,backgroundColor:COLORS.white,borderRadius:20,padding:12,minHeight:0,overflow:'hidden'}}>
+                  <Text style={{color:COLORS.navy,fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
                   <View style={{flexDirection:'row',gap:8,marginBottom:12}}>
                     {[
                       ['religious',say('Religiosas','Religious')],
@@ -887,16 +900,17 @@ image_urls: imageUrls, ...coords
                       ['landscape',say('Playas y paisajes','Beaches & scenery')],
                     ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
                       accessibilityState={{selected:avatarGroup===group}} onPress={()=>setAvatarGroup(group)}
-                      style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:avatarGroup===group?COLORS.green:'#333'}}>
-                      <Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===group?'#111':'#fff'}}>{label}</Text>
+                      style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:avatarGroup===group?COLORS.green:COLORS.bg}}>
+                      <Text style={{fontWeight:'800',textAlign:'center',color:avatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                     </TouchableOpacity>)}
                   </View>
                   <ScrollView key={avatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
                     {avatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
                     {avatarGroup==='prayers' && <>
-                      <AvatarChoices entries={prayerCards} onChoose={choosePreset} language={language}/>
+                      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
+                      <AvatarChoices entries={prayerCards} onChoose={choosePreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos','Bible verses')}</Text>
-                      <AvatarChoices entries={versePresets} onChoose={choosePreset} language={language}/>
+                      <AvatarChoices entries={versePresets} onChoose={choosePreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
                     </>}
                     {avatarGroup==='landscape' && <>
                       <AvatarChoices entries={landscapePresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
@@ -906,7 +920,7 @@ image_urls: imageUrls, ...coords
                     </>}
                   </ScrollView>
                   <View style={{paddingTop:8,borderTopWidth:1,borderTopColor:COLORS.line}}><TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
-                  <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:10,alignItems:'center'}}><Text style={{color:'#fff'}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:10,alignItems:'center'}}><Text style={{color:COLORS.navy}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
                   </View>
                 </View>
               </SafeAreaView>
@@ -967,6 +981,8 @@ image_urls: imageUrls, ...coords
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
               ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu información personal','Update your personal information'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
+              ['☀',say('Apariencia','Appearance'),say('Tema claro u original · Gratis','Light or original theme · Free'),()=>openSettingsChild('appearance')],
+              ['▧',say('Fotografía personal','Profile photo'),say('Personaliza tu cuenta','Personalize your account'),()=>{setProfilePage(null);setAvatarOpen(true);}],
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Apariencia y personalización de mensajes','Chat appearance and customization'),()=>openSettingsChild('premium')],
               ['▤',say('Pedidos y pagos','Orders and payments'),say('Suscripciones y recibos','Subscriptions and receipts'),()=>openSettingsChild('payments')],
               ['⚒',say('Publicación de servicios','Services posting'),say('Servicios profesionales · $4.99/mes','Professional services · $4.99/month'),()=>openSettingsChild('services')],
@@ -1037,7 +1053,7 @@ image_urls: imageUrls, ...coords
               <Text style={styles.primaryText}>{say('Ver mapa','View map')}</Text>
             </TouchableOpacity>
           </>}
-          {profilePage==='safety'&&<><View style={{backgroundColor:'#151515',borderWidth:1,borderColor:'#D4AF37',borderRadius:14,padding:18,marginBottom:16,gap:12}}><Text accessibilityRole="header" style={{color:'#D4AF37',fontSize:20,fontWeight:'800'}}>🤝 {say('La honestidad nos une','Honesty brings us together')}</Text><Text style={{color:'#fff',fontSize:15,lineHeight:23}}>{say('Cuando compres o vendas, piensa también en los demás.\n\nSabemos que muchos de nuestros productos son usados, pero seamos honestos y describamos su verdadero estado con sinceridad, incluyendo cualquier defecto o daño.\n\nTrata a los demás como te gustaría que te trataran a ti. Una venta honesta vale más que cualquier ganancia.','When buying or selling, think of others too.\n\nWe know many of our products are used, but let us be honest and accurately describe their condition, including any defects or damage.\n\nTreat others as you would like to be treated. An honest sale is worth more than any profit.')}</Text><Text style={{color:'#D4AF37',fontWeight:'700',textAlign:'center'}}>{say('MercadoUSA · Una comunidad de confianza.','MercadoUSA · A community built on trust.')}</Text></View><Text style={styles.bodyText}>{t.safetyText}</Text></>}
+          {profilePage==='safety'&&<><View style={{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.green,borderRadius:14,padding:18,marginBottom:16,gap:12}}><Text accessibilityRole="header" style={{color:COLORS.green,fontSize:20,fontWeight:'800'}}>🤝 {say('La honestidad nos une','Honesty brings us together')}</Text><Text style={{color:'#fff',fontSize:15,lineHeight:23}}>{say('Cuando compres o vendas, piensa también en los demás.\n\nSabemos que muchos de nuestros productos son usados, pero seamos honestos y describamos su verdadero estado con sinceridad, incluyendo cualquier defecto o daño.\n\nTrata a los demás como te gustaría que te trataran a ti. Una venta honesta vale más que cualquier ganancia.','When buying or selling, think of others too.\n\nWe know many of our products are used, but let us be honest and accurately describe their condition, including any defects or damage.\n\nTreat others as you would like to be treated. An honest sale is worth more than any profit.')}</Text><Text style={{color:'#D4AF37',fontWeight:'700',textAlign:'center'}}>{say('MercadoUSA · Una comunidad de confianza.','MercadoUSA · A community built on trust.')}</Text></View><Text style={styles.bodyText}>{t.safetyText}</Text></>}
           {profilePage==='help'&&<Text style={styles.bodyText}>{say('Publica con el botón +. Edita tus productos desde Mis anuncios. Reúnete en un lugar público y no compartas contraseñas.','Post with the + button. Edit your items from My listings. Meet in public and never share passwords.')}</Text>}
               </ScrollView>
             </SafeAreaView>
@@ -1054,7 +1070,7 @@ image_urls: imageUrls, ...coords
 
             <View style={styles.searchBox}>
               <Ionicons name="search" size={19} color={COLORS.muted}/>
-              <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor="#9CA3AF" style={styles.searchInput}/>
+              <TextInput value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} placeholderTextColor={COLORS.muted} style={styles.searchInput}/>
               {query.length > 0 && <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={18} color={COLORS.muted}/></TouchableOpacity>}
             </View>
             <View style={{flexDirection:'row',gap:8,marginTop:10}}>
@@ -1068,7 +1084,7 @@ image_urls: imageUrls, ...coords
             </ScrollView>}
             {category!=='All'&&<TouchableOpacity onPress={()=>setCategory('All')} style={{alignSelf:'flex-start',paddingVertical:6}}><Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Quitar filtro de categoría','Clear category filter')} ×</Text></TouchableOpacity>}
           </>}
-          {tab==='home'&&<View style={{width:'100%',minHeight:64,marginTop:12,marginBottom:2,borderRadius:10,borderWidth:1,borderColor:'#62522b',backgroundColor:'#202020',alignItems:'center',justifyContent:'center',padding:8}} accessibilityLabel={say('Espacio reservado para publicidad','Reserved advertising space')}>
+          {tab==='home'&&<View style={{width:'100%',minHeight:64,marginTop:12,marginBottom:2,borderRadius:10,borderWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center',padding:8}} accessibilityLabel={say('Espacio reservado para publicidad','Reserved advertising space')}>
             <Text style={{color:COLORS.muted,fontSize:10,letterSpacing:1,textAlign:'center'}}>{say('ESPACIO PUBLICITARIO','AD SPACE')}</Text>
           </View>}
           <View style={styles.sectionRow}>
@@ -1086,7 +1102,7 @@ image_urls: imageUrls, ...coords
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
-  <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color={COLORS.light?"#FFFFFF":"#121212"}/></TouchableOpacity>
+  <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color={COLORS.onAccent}/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => user?setTab('messages'):setAuthOpen(true)}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>}
@@ -1171,7 +1187,7 @@ image_urls: imageUrls, ...coords
               <View style={{marginVertical:16}}>
                 <Text style={[styles.fieldLabel,{fontSize:18,marginBottom:12}]}>{say('Fotos de tu producto','Product photos')}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:12,paddingRight:12,paddingVertical:4}}>
-                  {photo.length<photoLimit&&<TouchableOpacity accessibilityRole="button" onPress={pickImage} style={{width:108,height:116,borderRadius:16,borderWidth:2,borderColor:COLORS.green,backgroundColor:'#292310',alignItems:'center',justifyContent:'center',padding:8}}><Text style={{color:COLORS.green,fontSize:32}}>＋</Text><Text style={{color:COLORS.green,fontWeight:'800',textAlign:'center'}}>{say('Agregar fotos','Add photos')}</Text></TouchableOpacity>}
+                  {photo.length<photoLimit&&<TouchableOpacity accessibilityRole="button" onPress={pickImage} style={{width:108,height:116,borderRadius:16,borderWidth:2,borderColor:COLORS.green,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center',padding:8}}><Text style={{color:COLORS.green,fontSize:32}}>＋</Text><Text style={{color:COLORS.green,fontWeight:'800',textAlign:'center'}}>{say('Agregar fotos','Add photos')}</Text></TouchableOpacity>}
                   {Array.from({length:Math.max(photoLimit,photo.length)},(_,i)=>{const p=photo[i];return <View key={i} style={{width:108,height:116,borderRadius:16,borderWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.white,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{p?<><Image source={{uri:p.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/><TouchableOpacity accessibilityLabel={say('Eliminar foto','Remove photo')} onPress={()=>setPhoto(prev=>prev.filter((_,j)=>j!==i))} style={{position:'absolute',right:5,top:5,backgroundColor:'#121212',padding:8,borderRadius:16}}><Text style={{color:'#fff'}}>×</Text></TouchableOpacity>{i===0&&<View style={{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'#121212dd',padding:5}}><Text style={{color:COLORS.green,textAlign:'center',fontSize:12}}>{say('Portada','Cover')}</Text></View>}</>:<><Ionicons name="image-outline" size={28} color={COLORS.muted}/><Text style={{color:COLORS.muted,fontSize:12,marginTop:6}}>{say('Foto','Photo')} {i+1}</Text></>}</View>})}
                 </ScrollView>
                 <Text style={[styles.muted,{marginTop:10}]}>{photo.length}/{photoLimit} {say('fotografías','photos')} · {say('Desliza para ver todas','Swipe to see all')}</Text>
@@ -1195,7 +1211,7 @@ image_urls: imageUrls, ...coords
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:8}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setExpandedMap(false)} style={{padding:10}}><Text style={{color:COLORS.green,fontSize:26}}>×</Text></TouchableOpacity><Text style={styles.sectionTitle}>{say('Ubicación','Location')}</Text><View style={{width:40}}/></View>
       <View style={{flexDirection:'row',gap:8,alignItems:'center',marginBottom:10}}><TextInput value={mapZipDraft} onChangeText={v=>setMapZipDraft(v.replace(/\D/g,'').slice(0,5))} keyboardType="number-pad" placeholder={say('Código postal de EE. UU.','US ZIP code')} placeholderTextColor={COLORS.muted} style={[styles.fieldInput,{flex:1,marginBottom:0}]}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{try{const point=await locate(mapZipDraft);setMapOriginDraft({...point,zip:mapZipDraft});Keyboard.dismiss();}catch(e){Alert.alert(t.error,e.message);}}}><Text style={styles.primaryText}>{say('Buscar','Search')}</Text></TouchableOpacity></View>
       {mapOriginDraft&&<Text style={[styles.muted,{marginBottom:6}]}>{[mapOriginDraft.city,mapOriginDraft.state,mapOriginDraft.zip].filter(Boolean).join(' · ')}</Text>}
-      <CompactMap expanded key={mapOriginDraft?.zip||'usa'} origin={mapOriginDraft} radius={mapSuggested?25:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))} listings={listings.filter(item=>hasCoordinates(item)&&(!mapOriginDraft||miles(mapOriginDraft,item)<=(mapSuggested?25:Number(mapRadiusDraft)||1)))} onSelect={item=>{setExpandedMap(false);setSelected(item);}} onDrag={()=>{}} say={say}/>
+      <CompactMap colors={COLORS} expanded key={mapOriginDraft?.zip||'usa'} origin={mapOriginDraft} radius={mapSuggested?25:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))} listings={listings.filter(item=>hasCoordinates(item)&&(!mapOriginDraft||miles(mapOriginDraft,item)<=(mapSuggested?25:Number(mapRadiusDraft)||1)))} onSelect={item=>{setExpandedMap(false);setSelected(item);}} onDrag={()=>{}} say={say}/>
       <View style={{gap:8,paddingTop:10}}>
       {[[true,say('Radio local recomendado','Suggested local radius'),say('Buscar dentro de 25 millas','Search within 25 miles')],[false,say('Radio personalizado','Custom local radius'),say('Elige de 1 a 100 millas','Choose from 1 to 100 miles')]].map(([value,label,desc])=><TouchableOpacity key={String(value)} accessibilityRole="radio" accessibilityState={{checked:mapSuggested===value}} onPress={()=>setMapSuggested(value)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:5}}><View style={{flex:1}}><Text style={{color:COLORS.navy,fontWeight:'700',fontSize:16}}>{label}</Text><Text style={styles.muted}>{desc}</Text></View><Text style={{color:COLORS.green,fontSize:24}}>{mapSuggested===value?'◉':'○'}</Text></TouchableOpacity>)}
       {!mapSuggested&&<><View accessible accessibilityRole="adjustable" accessibilityLabel={say('Millas','Miles')} accessibilityValue={{min:1,max:100,now:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))}} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>setMapRadiusDraft(v=>String(Math.max(1,Math.min(100,(Number(v)||1)+(e.nativeEvent.actionName==='increment'?1:-1)))))} onLayout={e=>setMapTrackWidth(e.nativeEvent.layout.width)} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={e=>setMapRadiusDraft(String(Math.max(1,Math.min(100,Math.round(1+99*e.nativeEvent.locationX/mapTrackWidth)))))} onResponderMove={e=>setMapRadiusDraft(String(Math.max(1,Math.min(100,Math.round(1+99*e.nativeEvent.locationX/mapTrackWidth)))))} style={{height:36,justifyContent:'center'}}><View pointerEvents="none" style={{height:5,backgroundColor:COLORS.line,borderRadius:3}}><View style={{width:((Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))-1)/99*100)+'%',height:5,backgroundColor:COLORS.green}}/></View><View pointerEvents="none" style={{position:'absolute',left:Math.max(0,(mapTrackWidth-22)*(Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))-1)/99),width:22,height:22,borderRadius:11,backgroundColor:COLORS.green}}/></View><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={styles.muted}>1 mi</Text><Text style={styles.muted}>100 mi</Text></View><TextInput value={mapRadiusDraft} onChangeText={v=>setMapRadiusDraft(v.replace(/\D/g,'').slice(0,3))} keyboardType="number-pad" placeholder={say('Millas','Miles')} placeholderTextColor={COLORS.muted} style={[styles.fieldInput,{marginBottom:0}]}/></>}
@@ -1289,14 +1305,14 @@ Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" view
 function AvatarChoices({entries,onChoose,language,compact=false,selected}) {
   const { COLORS, styles } = useContext(AppThemeContext);
   const {width}=useWindowDimensions();
-  const tile=Math.max(40,Math.min(100,Math.floor((width-80)/3)));
+  const tile=Math.max(40,Math.min(100,Math.floor((width-76)/3)));
   return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
     {entries.map(entry=>{
-      const label=entry[language];
+      const label=language==='es'?entry.es:entry.en;
       return <TouchableOpacity key={entry.id} accessibilityRole="button" accessibilityLabel={label}
         onPress={()=>onChoose(entry.id)} accessibilityState={{selected:selected===entry.id}} style={{width:compact?'32%':'48%',alignItems:'center',padding:compact?2:8,marginBottom:12}}>
         <View style={{borderWidth:2,borderColor:selected===entry.id?COLORS.green:"transparent",borderRadius:10,padding:2}}><AvatarArt preset={entry.id} language={language} size={compact?tile:96} square contain/></View>
-        <Text numberOfLines={compact?2:undefined} style={{color:'#fff',textAlign:'center',marginTop:6,fontSize:compact?11:14}}>{label}</Text>
+        <Text numberOfLines={compact?2:undefined} style={{color:COLORS.navy,textAlign:'center',marginTop:6,fontSize:compact?11:14}}>{label}</Text>
       </TouchableOpacity>;
     })}
   </View>;
@@ -1308,15 +1324,15 @@ function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
   const image=religiousImages.find(entry=>entry.id===id)?.image
     ?? landscapePresets.find(entry=>entry.id===id)?.image;
   const prayer=prayerCards.find(card=>card.id===id);
-  const xml=prayer?prayerArtwork(prayer,language):Object.hasOwn(AVATAR_ART,id)?AVATAR_ART[id]:null;
+  const xml=prayer?prayerArtwork(prayer,language==='es'?'es':'en',COLORS.light?COLORS:undefined):Object.hasOwn(AVATAR_ART,id)?AVATAR_ART[id]:null;
   const url=user?.user_metadata?.avatar_url;
   const dimensions={width:size,height:size};
   const source=image ?? (url?{uri:url}:null);
-  return <View style={{...dimensions,borderRadius:square?5:size/2,backgroundColor:'#eee',borderWidth:1,
+  return <View style={{...dimensions,borderRadius:square?5:size/2,backgroundColor:COLORS.light?COLORS.white:'#eee',borderWidth:1,
     borderColor:square?COLORS.green:'#888',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
     {xml ? <SvgXml xml={xml} width={size} height={size}/> :
       source ? <Image source={source} resizeMode={contain?'contain':'cover'} style={dimensions}/> :
-      <Ionicons name="person" size={size*.5} color="#333"/>}
+      <Ionicons name="person" size={size*.5} color={COLORS.light?COLORS.green:'#333'}/>}
   </View>;
 }
 function SellerRegistrationDate({profile, say}) {
@@ -1420,8 +1436,8 @@ function SellerProfile({ sellerId, viewerId, ownAccount, say, onClose, onSignIn 
             <AvatarArt language={say('es','en')} user={privateAccount||{ user_metadata: profile }} square size={88} />
           </TouchableOpacity>
           <Modal visible={showPhoto} onRequestClose={()=>setShowPhoto(false)}>
-            <SafeAreaView style={{flex:1,backgroundColor:'#000',alignItems:'center',justifyContent:'center'}}>
-              <TouchableOpacity onPress={()=>setShowPhoto(false)} style={{padding:16}}><Text style={{color:'#fff'}}>{say('Cerrar','Close')}</Text></TouchableOpacity>
+            <SafeAreaView style={{flex:1,backgroundColor:COLORS.bg,alignItems:'center',justifyContent:'center'}}>
+              <TouchableOpacity onPress={()=>setShowPhoto(false)} style={{padding:16}}><Text style={{color:COLORS.navy}}>{say('Cerrar','Close')}</Text></TouchableOpacity>
               <AvatarArt language={say('es','en')} user={privateAccount||{user_metadata:profile}} square contain size={Math.min(360,require('react-native').Dimensions.get('window').width-20)}/>
             </SafeAreaView>
           </Modal>
@@ -1591,10 +1607,10 @@ function ChatListingCard({thread,say,onOpen}){
  useEffect(()=>{let active=true;setListing(null);supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle().then(({data,error})=>{if(active&&!error)setListing(data);}).catch(()=>{});return()=>{active=false;};},[thread.listing_id]);
  const item=listing||thread.listing;
  async function open(){if(loading)return;setLoading(true);try{const {data,error}=await supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle();if(error||!data)throw new Error(say('Publicación no disponible','Listing unavailable'));onOpen(data);}catch(e){Alert.alert(say('Aviso','Notice'),e.message);}finally{setLoading(false);}}
- return <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:'#191919',borderWidth:1,borderColor:'#C39A47',borderRadius:16,padding:8,marginVertical:5}}>
+ return <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:COLORS.light?COLORS.white:'#191919',borderWidth:1,borderColor:COLORS.light?COLORS.line:'#C39A47',borderRadius:16,padding:8,marginVertical:5}}>
  <ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:48,height:48,borderRadius:10,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
- <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:'#FFFFFF',fontSize:15,fontWeight:'800'}}>{item.title}</Text>{item.price!=null&&<Text style={{color:'#E7BA52',fontSize:15,fontWeight:'800'}}>{Number(item.price)===0?say('GRATIS','FREE'):money(item.price)}</Text>}</View>
- <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={open} style={{borderWidth:1,borderColor:'#C39A47',borderRadius:8,paddingHorizontal:8,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:4}}><Text style={{color:'#E7BA52',fontSize:11,fontWeight:'700'}}>{say('Ver publicación','View listing')}</Text><Ionicons name="open-outline" size={13} color={COLORS.green}/></TouchableOpacity></View>;
+ <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:COLORS.light?COLORS.navy:'#FFFFFF',fontSize:15,fontWeight:'800'}}>{item.title}</Text>{item.price!=null&&<Text style={{color:COLORS.light?COLORS.green:'#E7BA52',fontSize:15,fontWeight:'800'}}>{Number(item.price)===0?say('GRATIS','FREE'):money(item.price)}</Text>}</View>
+ <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={open} style={{borderWidth:1,borderColor:COLORS.light?COLORS.green:'#C39A47',borderRadius:8,paddingHorizontal:8,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:4}}><Text style={{color:COLORS.light?COLORS.green:'#E7BA52',fontSize:11,fontWeight:'700'}}>{say('Ver publicación','View listing')}</Text><Ionicons name="open-outline" size={13} color={COLORS.green}/></TouchableOpacity></View>;
 }
 
 function ConversationCard({conversation,userId,say,onOpen,unread=0}){
@@ -1656,19 +1672,20 @@ function Tab({icon,label,active,onPress}) {
 }
 function Field({label,value,onChangeText,placeholder,multiline,keyboardType,secureTextEntry,goldOutline,editable}) {
   const { COLORS, styles } = useContext(AppThemeContext);
-  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} editable={editable} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9CA3AF" multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,goldOutline&&{borderColor:COLORS.green,borderWidth:1.5},multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
+  return <View style={{marginTop:14}}><Text style={styles.fieldLabel}>{label}</Text><TextInput value={value} editable={editable} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={COLORS.muted} multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={[styles.fieldInput,goldOutline&&{borderColor:COLORS.green,borderWidth:1.5},multiline&&{height:95,textAlignVertical:'top'}]}/></View>;
 }
 
 const createStyles = COLORS => StyleSheet.create({
-  safe:{flex:1,backgroundColor:COLORS.bg}, header:{paddingHorizontal:18,paddingTop:8,paddingBottom:13,backgroundColor:COLORS.white,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:COLORS.line},
+  safe:{flex:1,backgroundColor:COLORS.bg}, header:{paddingHorizontal:12,paddingTop:8,paddingBottom:13,backgroundColor:COLORS.white,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:COLORS.line},
+  themeToggle:{width:44,height:44,alignItems:'center',justifyContent:'center'},
   brand:{fontSize:23,fontWeight:'900',letterSpacing:-1,color:COLORS.navy},tagline:{fontSize:11,color:COLORS.muted,marginTop:1},langPill:{borderWidth:1,borderColor:COLORS.line,borderRadius:20,paddingHorizontal:11,paddingVertical:6},langText:{fontWeight:'800',fontSize:11,color:COLORS.navy},avatar:{width:36,height:36,borderRadius:5,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},
   page:{padding:16,paddingBottom:26},heroTitle:{fontSize:25,fontWeight:'900',color:COLORS.navy,marginTop:6},heroSub:{fontSize:13,color:COLORS.muted,marginTop:5,marginBottom:15},searchBox:{height:48,borderRadius:13,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',paddingHorizontal:13,gap:9},searchInput:{flex:1,fontSize:14,color:COLORS.navy},
-  categories:{marginTop:14,marginBottom:8,flexGrow:0},categoryPill:{paddingHorizontal:14,paddingVertical:9,borderRadius:22,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,marginRight:7},categoryActive:{backgroundColor:COLORS.green,borderColor:COLORS.green},categoryText:{fontSize:12,fontWeight:'700',color:COLORS.muted},categoryTextActive:{color:'#121212'},
-  sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:15,marginBottom:12},sectionTitle:{fontSize:19,fontWeight:'900',color:COLORS.navy},count:{fontSize:12,color:COLORS.muted},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'},gridItem:{width:'48.5%',marginBottom:12},card:{backgroundColor:COLORS.white,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:COLORS.line},productImage:{width:'100%',aspectRatio:1.15,backgroundColor:'#242424',borderTopLeftRadius:14,borderTopRightRadius:14},heart:{position:'absolute',right:8,top:8,width:31,height:31,borderRadius:16,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},cardInfo:{padding:10},price:{fontSize:17,fontWeight:'900',color:COLORS.navy},productTitle:{fontSize:12,fontWeight:'700',color:COLORS.navy,marginTop:4,minHeight:32},location:{fontSize:10,color:COLORS.muted,marginTop:7},empty:{textAlign:'center',color:COLORS.muted,padding:30},
-  adPlaceholder:{marginTop:15,padding:13,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:'#CBD5E1',backgroundColor:'#202020'},adLabel:{fontSize:9,color:COLORS.muted,fontWeight:'800',letterSpacing:1},adText:{fontSize:12,color:COLORS.muted,marginTop:5},
+  categories:{marginTop:14,marginBottom:8,flexGrow:0},categoryPill:{paddingHorizontal:14,paddingVertical:9,borderRadius:22,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,marginRight:7},categoryActive:{backgroundColor:COLORS.green,borderColor:COLORS.green},categoryText:{fontSize:12,fontWeight:'700',color:COLORS.muted},categoryTextActive:{color:COLORS.onAccent},
+  sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:15,marginBottom:12},sectionTitle:{fontSize:19,fontWeight:'900',color:COLORS.navy},count:{fontSize:12,color:COLORS.muted},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'},gridItem:{width:'48.5%',marginBottom:12},card:{backgroundColor:COLORS.white,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:COLORS.line},productImage:{width:'100%',aspectRatio:1.15,backgroundColor:COLORS.white,borderTopLeftRadius:14,borderTopRightRadius:14},heart:{position:'absolute',right:8,top:8,width:31,height:31,borderRadius:16,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},cardInfo:{padding:10},price:{fontSize:17,fontWeight:'900',color:COLORS.navy},productTitle:{fontSize:12,fontWeight:'700',color:COLORS.navy,marginTop:4,minHeight:32},location:{fontSize:10,color:COLORS.muted,marginTop:7},empty:{textAlign:'center',color:COLORS.muted,padding:30},
+  adPlaceholder:{marginTop:15,padding:13,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:COLORS.line,backgroundColor:COLORS.white},adLabel:{fontSize:9,color:COLORS.muted,fontWeight:'800',letterSpacing:1},adText:{fontSize:12,color:COLORS.muted,marginTop:5},
   tabBar:{height:66,backgroundColor:COLORS.white,borderTopWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',paddingBottom:5},tab:{alignItems:'center',justifyContent:'center',minWidth:55,gap:3},tabLabel:{fontSize:9,color:COLORS.muted,fontWeight:'700'},sellButton:{width:48,height:48,borderRadius:16,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',marginTop:0,alignSelf:'center',elevation:2},
-  profileMenu:{borderWidth:1,borderColor:COLORS.green,borderRadius:16,overflow:'hidden',marginBottom:14,backgroundColor:'#101010'},
-  profileMenuHeading:{backgroundColor:'#352b12',color:COLORS.green,fontSize:18,fontWeight:'900',padding:12},
+  profileMenu:{borderWidth:1,borderColor:COLORS.green,borderRadius:16,overflow:'hidden',marginBottom:14,backgroundColor:COLORS.light?COLORS.white:'#101010'},
+  profileMenuHeading:{backgroundColor:COLORS.light?'#E8F2EC':'#352b12',color:COLORS.green,fontSize:18,fontWeight:'900',padding:12},
   profileMenuRow:{flexDirection:'row',alignItems:'center',minHeight:48,padding:13,borderTopWidth:1,borderColor:COLORS.line,gap:12},
   profileMenuIcon:{color:COLORS.green,fontSize:23,width:30,textAlign:'center'},
   profileMenuLabel:{color:COLORS.navy,fontSize:16,fontWeight:'800'},
@@ -1679,7 +1696,7 @@ const createStyles = COLORS => StyleSheet.create({
   distanceOptions:{flexDirection:'row',flexWrap:'wrap',gap:6},
   distancePill:{marginRight:0,marginBottom:0,minWidth:44,minHeight:44,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},
   clearLocation:{padding:8,minHeight:44,justifyContent:'center'},
-  modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#181818'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:COLORS.light?'#E8F2EC':'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:COLORS.light?'#FFFFFF':'#121212',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
+  modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:COLORS.white},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:COLORS.light?'#E8F2EC':'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:COLORS.onAccent,fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
 });
 
 let showAppAlert=null;
@@ -1688,22 +1705,31 @@ function ThemeProvider({children}) {
   const [dialog,setDialog]=useState(null);
   useEffect(()=>{showAppAlert=setDialog;return()=>{showAppAlert=null;};},[]);
   const [themeId, setThemeId] = useState(null);
+  const pendingSave = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem('mercadousa.theme').then(id => { if (active) setThemeId(current => current ?? id); }).catch(() => {});
+    AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null).then(id => {
+      if (active) setThemeId(current => current ?? id ?? LIGHT_THEME);
+    });
     return () => { active = false; };
   }, []);
-  const colors = (themeId==='light-modern'?LIGHT_COLORS:null)||countryColors(themeId)||themes.find(theme => theme.id === themeId)?.colors || DEFAULT_COLORS;
+  const colors = useMemo(() => {
+    const id = themeId ?? LIGHT_THEME;
+    const palette = id===LIGHT_THEME?LIGHT_COLORS:countryColors(id)||themes.find(theme => theme.id===id)?.colors||DEFAULT_COLORS;
+    return {...palette, onAccent: palette.light?'#FFFFFF':'#121212'};
+  }, [themeId]);
   const context = useMemo(() => ({
     themeId,
     COLORS: colors,
     styles: createStyles(colors),
     chooseTheme(id) {
       setThemeId(id);
-      AsyncStorage.setItem('mercadousa.theme', id).catch(() => {});
+      pendingSave.current = pendingSave.current
+        .then(() => AsyncStorage.setItem(THEME_STORAGE_KEY, id))
+        .catch(() => {});
     },
   }), [colors, themeId]);
-  return <AppThemeContext.Provider value={context}>{children}<Modal visible={!!dialog} transparent animationType="fade" onRequestClose={()=>{if(dialog?.options?.cancelable){setDialog(null);dialog.options.onDismiss?.();}}}><View style={{flex:1,backgroundColor:'#000B',justifyContent:'center',padding:24}}><View accessibilityViewIsModal style={{backgroundColor:colors.white,borderColor:colors.green,borderWidth:2,borderRadius:24,padding:22,gap:12}}><Text style={{color:colors.green,fontSize:24,fontWeight:'800'}}>◇ {dialog?.title}</Text>{!!dialog?.message&&<ScrollView style={{maxHeight:260}}><Text style={{color:colors.navy,fontSize:16}}>{dialog.message}</Text></ScrollView>}{(dialog?.buttons?.length?dialog.buttons:[{text:'OK'}]).map((b,i)=><TouchableOpacity key={i} onPress={()=>{setDialog(null);b.onPress?.();}} style={{padding:14,borderRadius:16,borderWidth:1,borderColor:colors.green,backgroundColor:b.style==='cancel'?colors.bg:colors.white}}><Text style={{color:b.style==='destructive'?'#FF7777':colors.navy,textAlign:'center',fontWeight:'700'}}>{b.text}</Text></TouchableOpacity>)}</View></View></Modal></AppThemeContext.Provider>;
+  return <AppThemeContext.Provider value={context}>{children}<Modal visible={!!dialog} transparent animationType="fade" onRequestClose={()=>{if(dialog?.options?.cancelable){setDialog(null);dialog.options.onDismiss?.();}}}><View style={{flex:1,backgroundColor:'#000B',justifyContent:'center',padding:24}}><View accessibilityViewIsModal style={{backgroundColor:colors.white,borderColor:colors.green,borderWidth:2,borderRadius:24,padding:22,gap:12}}><Text style={{color:colors.green,fontSize:24,fontWeight:'800'}}>◇ {dialog?.title}</Text>{!!dialog?.message&&<ScrollView style={{maxHeight:260}}><Text style={{color:colors.navy,fontSize:16}}>{dialog.message}</Text></ScrollView>}{(dialog?.buttons?.length?dialog.buttons:[{text:'OK'}]).map((b,i)=><TouchableOpacity key={i} onPress={()=>{setDialog(null);b.onPress?.();}} style={{padding:14,borderRadius:16,borderWidth:1,borderColor:colors.green,backgroundColor:b.style==='cancel'?colors.bg:colors.white}}><Text style={{color:b.style==='destructive'?(colors.light?'#B42318':'#FF7777'):colors.navy,textAlign:'center',fontWeight:'700'}}>{b.text}</Text></TouchableOpacity>)}</View></View></Modal></AppThemeContext.Provider>;
 }
 
 function MarketplaceOrders({user,say}) {
