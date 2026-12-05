@@ -123,6 +123,7 @@ function Marketplace() {
   const [signedInUser, setUser] = useState(null);
   const [membership,setMembership]=useState(null);
   const [preview,setPreview]=useState(null);
+  const [pendingPreview,setPendingPreview]=useState(null);
   const rawBenefits=membership?.userId===signedInUser?.id?membership?.benefits:null;
   const benefitRecord=Array.isArray(rawBenefits)?rawBenefits[0]:rawBenefits;
   const isOwner=benefitRecord?.owner===true;
@@ -1047,7 +1048,8 @@ image_urls: imageUrls, ...coords
                 </View>
               </SafeAreaView>
             </Modal>
-            <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}</Text>
+            <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}{benefitRecord?.premium===true&&!previewMode?' 👑':''}</Text>
+            {benefitRecord?.premium===true&&!previewMode&&<Text style={{color:'#B8860B',fontWeight:'700'}}>{say('Membresía Premium activa','Active Premium membership')}</Text>}
             <Text style={styles.muted}>{user ? t.member : t.signInToManage}</Text>
             {user && <TouchableOpacity style={styles.secondaryButton} onPress={() => setSellerId(user.id)}><Text style={styles.secondaryText}>{say('Ver mi perfil público','View my public profile')}</Text></TouchableOpacity>}
             <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? say('Cerrar sesión','Sign out') : t.signInRegister}</Text></TouchableOpacity>
@@ -1128,7 +1130,7 @@ image_urls: imageUrls, ...coords
               ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>openSettingsChild('safety')],
               ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>openSettingsChild('help')],
-              ...(isOwner?[['⚙',say('Simulación de administrador','Administrator preview'),say('Premium, gratuito e invitado','Premium, free and guest'),()=>openSettingsChild('admin-preview')]]:[]),
+              ...(isOwner?[['⚙',say('Simulación de administrador','Administrator preview'),say('Premium, gratuito e invitado','Premium, free and guest'),()=>{setPendingPreview(previewMode);openSettingsChild('admin-preview');}]]:[]),
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
           </>}
@@ -1136,10 +1138,12 @@ image_urls: imageUrls, ...coords
           {profilePage==='admin-preview'&&isOwner&&<View style={{gap:8}}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Simulación de administrador','Administrator preview')}</Text>
             {[[null,say('Cuenta real','Actual account')],['premium','Premium'],['free',say('Gratuito','Free')],['guest',say('Invitado','Guest')]].map(([mode,label])=>
-              <TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{selected:mode===previewMode}} style={mode===previewMode?styles.primaryButton:styles.secondaryButton}
-                onPress={()=>{setPreview(mode?{userId:signedInUser.id,mode}:null);setProfilePage(null);}}>
-                <Text style={mode===previewMode?styles.primaryText:styles.secondaryText}>{label}</Text>
+              <TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{selected:mode===pendingPreview}} style={mode===pendingPreview?styles.primaryButton:styles.secondaryButton}
+                onPress={()=>setPendingPreview(mode)}>
+                <Text style={mode===pendingPreview?styles.primaryText:styles.secondaryText}>{label}</Text>
               </TouchableOpacity>)}
+            <Text style={styles.muted}>{say('Modo activo: ','Active mode: ')}{previewMode||say('Cuenta real','Actual account')}</Text>
+            <TouchableOpacity style={styles.primaryButton} onPress={()=>{const apply=()=>{setPreview(pendingPreview?{userId:signedInUser.id,mode:pendingPreview}:null);setProfilePage(null);};if(pendingPreview==='premium'&&previewMode!=='premium')Alert.alert(say('Activar Premium','Activate Premium'),say('Recuperarás los beneficios Premium en la simulación. No se realizará ningún cobro.','Restore Premium benefits in preview. No charge will be made.'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Confirmar','Confirm'),onPress:apply}]);else apply();}}><Text style={styles.primaryText}>{say('Activar modo ','Activate mode ')}{pendingPreview||say('Cuenta real','Actual account')}</Text></TouchableOpacity>
           </View>}
           {profilePage==='services'&&<View style={{gap:16,paddingVertical:16}}>
             <Text style={[styles.sectionTitle,{color:COLORS.green}]}>{say('Publicación de servicios','Services posting')}</Text>
