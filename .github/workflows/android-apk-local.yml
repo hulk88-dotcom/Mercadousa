@@ -6,6 +6,9 @@ on:
     paths:
       - assets/launcher-icons/**
       - .github/workflows/android-apk-local.yml
+      - test/release.test.mjs
+      - App.js
+      - app.json
 concurrency:
   group: signed-android-release
   cancel-in-progress: false
