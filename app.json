@@ -4,7 +4,7 @@
     "slug": "mercadousa",
     "scheme": "mercadousa",
     "owner": "mercadousa-app",
-    "version": "1.3.6",
+    "version": "1.3.7",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "splash": {
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.tumarca.mercadousa",
-      "versionCode": 19
+      "versionCode": 20
     },
     "plugins": [
       "./plugins/withLauncherIcons",
