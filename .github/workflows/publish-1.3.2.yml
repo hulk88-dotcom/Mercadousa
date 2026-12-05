@@ -1,0 +1,36 @@
+name: Publish verified MercadoUSA 1.3.2
+on:
+  push:
+    branches: [publish-mercadousa-1.3.2]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_SHA: 3278b8f5da5311362a750bebe2a09513efabf105
+    steps:
+      - name: Confirm successful signed build and download APK
+        run: |
+          test "$(gh run view 47472996272 --repo "$GITHUB_REPOSITORY" --json headSha,conclusion --jq '.headSha + " " + .conclusion')" = "$RELEASE_SHA success"
+          gh run download 47472996272 --repo "$GITHUB_REPOSITORY" --name MercadoUSA-1.3.2-Android --dir "$RUNNER_TEMP/release"
+          unzip -tq "$RUNNER_TEMP/release/MercadoUSA-1.3.2.apk"
+      - name: Attach verified APK and publish release
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          - Tema blanco y verde oscuro en perfiles, ajustes, menús, mensajes y ventanas emergentes.
+          - Botón de sol y luna entre el logotipo y el engranaje. La aplicación guarda la selección automáticamente.
+          - Galería de perfil con 20 imágenes religiosas y 10 oraciones bilingües predeterminadas, junto con los versículos, paisajes y fotos de perfil existentes.
+          - APK con el identificador de Android y el certificado de firma originales, verificados contra la APK 1.3.1.
+          EOF
+          apk="$RUNNER_TEMP/release/MercadoUSA-1.3.2.apk"
+          if gh release view v1.3.2 --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/draft"; then
+            test "$(cat "$RUNNER_TEMP/draft")" = true
+            gh release upload v1.3.2 "$apk" --repo "$GITHUB_REPOSITORY"
+            gh release edit v1.3.2 --repo "$GITHUB_REPOSITORY" --draft=false
+          else
+            gh release create v1.3.2 "$apk" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --title 'MercadoUSA 1.3.2' --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
