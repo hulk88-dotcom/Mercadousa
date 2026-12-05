@@ -36,7 +36,7 @@ export function MexicoPhotoBanner({photo, colors, say, height = 65}) {
   if (!photo) return null;
   return (
     <View style={[ui.banner, {height, backgroundColor: colors.white}]}>
-      <Image source={photo.image} accessibilityLabel={photo.city} style={StyleSheet.absoluteFill} resizeMode="cover"/>
+      <Image source={photo.image} accessibilityLabel={photo.city} style={ui.bannerImage} resizeMode="cover"/>
       <Pressable accessibilityRole="link" accessibilityLabel={say('Créditos de la fotografía', 'Photo credits') + ' · ' + photo.city} onPress={() => openLink(photo.source)} style={ui.bannerCredit}>
         <Text style={ui.bannerText} numberOfLines={1}>{photo.city} · {photo.author} · {photo.license}</Text>
       </Pressable>
@@ -186,6 +186,7 @@ const ui = StyleSheet.create({
   swatch: {width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 2},
   hex: {flexGrow: 1, minWidth: 96, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12},
   banner: {overflow: 'hidden', borderRadius: 10},
+  bannerImage: {width: '100%', height: '100%'},
   bannerCredit: {position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#000B'},
   bannerText: {color: '#FFF', fontSize: 11},
   card: {flex: 1, overflow: 'hidden', borderRadius: 12, borderWidth: 2},
