@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 17', () => {
+test('Android keeps the existing package ID and advances to versionCode 18', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.4');
+  assert.equal(expo.version, '1.3.5');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 17);
+  assert.equal(expo.android.versionCode, 18);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -224,7 +224,7 @@ test('conversation customization preserves old settings and has distinct models 
     await import('../src/data/chatAppearance.mjs');
   assert.equal(BUBBLE_MODELS.length, 12);
   assert.equal(new Set(BUBBLE_MODELS.map(([model]) => JSON.stringify(
-    messageAppearance({ ...DEFAULT_CHAT_LOOK, model }, true).container))).size, 12);
+    messageAppearance({ ...DEFAULT_CHAT_LOOK, mode: 'custom', model }, true).container))).size, 12);
   assert.ok(new Set(CHAT_PALETTE).size >= 50);
   assert.equal(rgbColor(['0', '128', '255']), '#0080FF');
   assert.equal(rgbColor(['0', '256', '255']), null);
@@ -241,7 +241,7 @@ test('bubble visibility and text contrast work in both light and dark chats', as
   for (const background of CHAT_PALETTE) {
     for (const fill of ['solid', 'transparent', 'none']) {
       const draft = { ...DEFAULT_CHAT_LOOK, mode: 'custom', fill, background, sent: background, sentText: background };
-      const look = chatColors(draft, true, { light: true }, false);
+      const look = chatColors(draft, { light: true });
       assert.equal(look, draft);
       const { container, ink } = messageAppearance(look, true);
       assert.ok(contrastRatio(ink, background) >= 4.5);
@@ -257,6 +257,22 @@ test('bubble visibility and text contrast work in both light and dark chats', as
       }
     }
   }
-  assert.equal(chatColors({ mode: 'light' }, false, {}, false).background, '#F7F7F8');
-  assert.equal(chatColors({ mode: 'dark' }, true, { light: true }, false).background, '#090909');
+  const light = chatColors({ mode: 'light' }, { light: false });
+  const dark = chatColors({ mode: 'dark' }, { light: true });
+  assert.equal(light.background, '#FFFFFF');
+  assert.equal(dark.background, '#101211');
+  assert.equal(DEFAULT_CHAT_LOOK.mode, 'auto');
+  assert.equal(chatColors(DEFAULT_CHAT_LOOK, { light: true }).background, light.background);
+  assert.equal(chatColors(DEFAULT_CHAT_LOOK, { light: false }).background, dark.background);
+  for (const look of [light, dark]) {
+    assert.equal(look.pattern, null);
+    for (const own of [true, false]) {
+      const { container, ink, time } = messageAppearance(look, own);
+      assert.equal(container.borderWidth, undefined);
+      assert.equal(container.borderRadius, 8);
+      assert.equal(container.height, undefined);
+      assert.ok(contrastRatio(ink, container.backgroundColor) >= 4.5);
+      assert.ok(contrastRatio(time, container.backgroundColor) >= 4.5);
+    }
+  }
 });

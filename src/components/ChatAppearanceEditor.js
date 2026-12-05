@@ -89,7 +89,7 @@ export default function ChatAppearanceEditor({
           {renderWallpaper(look, draft.mode, true)}
           {samples.map((sample, index) => {
             const appearance = renderMessage(look, index === 1);
-            return <View key={index} style={[{ alignSelf: index ? 'flex-end' : 'flex-start', maxWidth: look.width + '%' }, appearance.container]}>
+            return <View key={index} style={[{ alignSelf: index ? 'flex-end' : 'flex-start', maxWidth: look.width + '%', width: draft.mode === 'custom' ? undefined : look.width + '%' }, appearance.container]}>
               <TextInput accessibilityLabel={index ? say('Mensaje enviado de ejemplo', 'Sample sent message') : say('Mensaje recibido de ejemplo', 'Sample received message')}
                 multiline maxLength={100} value={sample} onChangeText={value => setSamples(current => current.map((text, i) => i === index ? value : text))}
                 style={[appearance.text, { padding: 0, minWidth: 40 }]} />

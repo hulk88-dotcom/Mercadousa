@@ -12,9 +12,10 @@ import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, useRef, useContext } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, AppState, Alert as NativeAlert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions, useColorScheme } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, AppState, Alert as NativeAlert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { Ionicons as ChatIcon } from '@expo/vector-icons';
 function Ionicons({name,size=22,color='#D4AF37'}) {
 const glyphs={'home-outline':'⌂','heart-outline':'♡','heart':'♥','person-outline':'♙','person':'♙','add':'+','chatbubble-ellipses-outline':'☏','search':'⌕','close-circle':'×','close':'×','location-outline':'⌖','arrow-back':'‹','people-outline':'♧','image-outline':'▧','send':'➤'};
 return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:size+5,textAlign:'center',fontWeight:'600'}}>{glyphs[name]||'•'}</Text>;
@@ -147,7 +148,6 @@ function Marketplace() {
     finally { setCheckoutBusy(false); }
   }
   const [chatLook,setChatLook]=useState(DEFAULT_CHAT_LOOK);
-  const systemScheme=useColorScheme();
   const [salesEmojiOpen,setSalesEmojiOpen]=useState(false);
   useEffect(()=>{setSalesEmojiOpen(false);},[user?.id]);
   const lookOwner=useRef(null);
@@ -449,22 +449,21 @@ const [newPassword, setNewPassword] = useState('');
   const [avatarOpen,setAvatarOpen]=useState(false);
   const [avatarPreview,setAvatarPreview]=useState(false);
   const avatarWindow=useWindowDimensions();
-  const countryChat = Boolean(countryColors(themeId));
-  const resolveChatLook = look => chatColors(look, systemScheme === 'light', COLORS, countryChat);
+  const resolveChatLook = look => chatColors(look, COLORS);
   const chatAppearance = resolveChatLook(chatLook);
-  const chatInk = readableText(COLORS.navy, chatAppearance.background);
-  const chatMuted = readableText(COLORS.muted, chatAppearance.background);
-  const lightChat = chatInk === '#000000' || accentText(chatAppearance.background) === '#000000';
+  const customChat = chatLook.mode === 'custom';
+  const lightChat = accentText(chatAppearance.background) === '#000000';
+  const chatInk = readableText(lightChat ? '#202823' : '#F0F3F1', chatAppearance.background);
+  const chatMuted = readableText(lightChat ? '#5D6760' : '#ABB7B0', chatAppearance.background);
+  const chatSurface = lightChat ? '#F0F2F1' : '#252927';
+  const chatLine = lightChat ? '#E4E9E6' : '#303732';
+  const chatAction = readableText(lightChat ? '#216747' : '#91D9AC', chatAppearance.background);
   const renderMessageAppearance = (look, own) => messageAppearance(look, own,
     COLORS.light ? (own ? COLORS.green : COLORS.line) : (own ? '#B68A35' : '#536171'));
   const renderChatWallpaper = (look, mode, preview = false) => {
-    const country = mode === 'auto' && countryChat;
-    if (!country && look.pattern == null) return null;
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFillObject,
-      { opacity: country ? 0.32 : wallpaperOpacity(look), justifyContent: 'space-between' }]}>
-      {country ? <><CountryArt id={themeId} section="chat" height={180}/>
-        <CountryArt id={themeId} section="profile" height={150}/></>
-        : <ChatPattern index={look.pattern} preview={preview}/>}
+    if (mode !== 'custom' || look.pattern == null) return null;
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{opacity:wallpaperOpacity(look)}]}>
+      <ChatPattern index={look.pattern} preview={preview}/>
     </View>;
   };
   const [avatarGroup,setAvatarGroup]=useState('religious');
@@ -877,22 +876,83 @@ image_urls: imageUrls, ...coords
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
   {!user ? <TouchableOpacity style={styles.primaryButton} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signIn}</Text></TouchableOpacity> : thread ? <>
-  <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderBottomColor:COLORS.light?COLORS.line:lightChat?'#0002':'#fff2',marginBottom:10}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Volver','Back')} onPress={()=>{Keyboard.dismiss();setDraft('');setSalesEmojiOpen(false);setThread(null);}} style={{padding:8}}><Text style={{fontSize:28,color:chatInk}}>‹</Text></TouchableOpacity>
-  {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4,flex:1}}>
-    <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={46}/>
-    <View style={{flex:1}}><Text numberOfLines={1} style={{color:chatInk,fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:chatMuted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
-  </TouchableOpacity>}<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Opciones de conversación','Conversation options')} onPress={()=>Alert.alert(say('Conversación','Conversation'),'', [{text:say('Ver perfil','View profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Valorar perfil','Review profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Cerrar','Close'),style:'cancel'}])} style={{padding:10}}><Text style={{color:chatInk,fontSize:25,fontWeight:'700'}}>⋯</Text></TouchableOpacity></View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingBottom:4,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:chatLine}}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Volver','Back')}
+      onPress={()=>{Keyboard.dismiss();setDraft('');setSalesEmojiOpen(false);setThread(null);}} style={{padding:10}}>
+      <ChatIcon name="chevron-back" size={22} color={chatInk}/>
+    </TouchableOpacity>
+    {chatPeerId&&<TouchableOpacity accessibilityRole="button" onPress={()=>setSellerId(chatPeerId)}
+      style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:44,flex:1}}>
+      <AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32}/>
+      <Text numberOfLines={1} style={{flex:1,color:chatInk,fontSize:15,fontWeight:'600'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text>
+    </TouchableOpacity>}
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Opciones de conversación','Conversation options')}
+      onPress={()=>Alert.alert(say('Conversación','Conversation'),'', [
+        {text:say('Ver perfil','View profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},
+        {text:say('Valorar perfil','Review profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},
+        {text:say('Ver mi perfil','View my profile'),onPress:()=>setSellerId(user.id)},
+        {text:say('Cerrar','Close'),style:'cancel'},
+      ])} style={{marginLeft:'auto',padding:11}}>
+      <ChatIcon name="ellipsis-horizontal" size={20} color={chatInk}/>
+    </TouchableOpacity>
+  </View>
   {thread.listing && !chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
-  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}>{renderChatWallpaper(chatAppearance, chatLook.mode)}<ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const appearance=renderMessageAppearance(chatAppearance, own);const date=m.created_at?new Date(m.created_at).toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:10,backgroundColor:chatAppearance.background,paddingHorizontal:12,paddingVertical:5,borderRadius:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:chatAppearance.width+'%',gap:7,marginVertical:chatAppearance.spacing/2}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32}/></TouchableOpacity>}<View style={[{flexShrink:1},appearance.container]}>{m.media_path
-    ? <ChatMedia message={m} say={say} showAlert={Alert.alert} surface={COLORS.bg} ink={COLORS.navy} color={appearance.ink}/>
-    : <Text style={appearance.text}>{m.body}</Text>}
-    {m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:appearance.ink}}>{new Date(m.created_at).toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32}/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
-  <ChatMediaTools key={thread.id+':'+user.id} say={say} showAlert={Alert.alert} accent={COLORS.light?COLORS.green:'#E7BA52'} surface={COLORS.light?COLORS.white:undefined} line={COLORS.light?COLORS.line:undefined} disabled={busy} send={async (uri,kind,encoded)=>{
-    await sendChatMedia(thread.id,user.id,uri,kind,encoded);
-    if(currentThreadId.current===thread.id&&currentUserId.current===user.id) await refreshMessages();
-  }}/>
-  {salesEmojiOpen&&<View style={{backgroundColor:COLORS.light?COLORS.white:lightChat?'#E5E7EB':'#202020',borderRadius:12,padding:8,maxHeight:180}}><Text style={{color:COLORS.green,fontWeight:'700',padding:4}}>{say('Emoticonos de ventas','Sales emojis')}</Text><ScrollView nestedScrollEnabled><View style={{flexDirection:'row',flexWrap:'wrap'}}>{['💰','🤝','🏷️','🛒','💵','✅','📍','🔒','🔥','⏰','📦','⭐','👍','🙏','💲','👑'].map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={e} onPress={()=>setDraft(v=>v+e)} style={{width:'25%',alignItems:'center',padding:8}}><Text style={{fontSize:26}}>{e}</Text></TouchableOpacity>)}</View></ScrollView></View>}
-  <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderTopWidth:1,borderTopColor:COLORS.light?COLORS.line:lightChat?'#0002':'#fff2'}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><SvgXml width={27} height={27} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+COLORS.green+'" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9h.01M15 9h.01"/></svg>'}/></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:16,borderRadius:22,marginBottom:0,maxHeight:90,paddingVertical:9,backgroundColor:COLORS.light?COLORS.white:lightChat?'#FFFFFF':'#191919',borderColor:COLORS.light?COLORS.line:'#80652D',color:readableText(chatInk,COLORS.light?COLORS.white:lightChat?'#FFFFFF':'#191919')}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={readableText(chatMuted,COLORS.light?COLORS.white:lightChat?'#FFFFFF':'#191919')}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color={COLORS.onAccent}/></TouchableOpacity></View>
+  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}>
+    {renderChatWallpaper(chatAppearance, chatLook.mode)}
+    <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8,flexGrow:1,justifyContent:'flex-end'}}
+      onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>
+      {messages.map((message,index)=>{
+        const own=message.sender_id===user.id;
+        const appearance=renderMessageAppearance(chatAppearance,own);
+        const sentAt=message.created_at?new Date(message.created_at):null;
+        const previous=messages[index-1]?.created_at;
+        const newDay=sentAt&&(!previous||new Date(previous).toDateString()!==sentAt.toDateString());
+        const inlineTime=!customChat&&!message.media_path;
+        return <React.Fragment key={message.id}>
+          {newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,marginVertical:8}}>{sentAt.toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'})}</Text>}
+          <View style={[
+            {alignSelf:own?'flex-end':'flex-start',maxWidth:chatAppearance.width+'%',marginVertical:chatAppearance.spacing/2},
+            !customChat&&{width:chatAppearance.width+'%'},
+            appearance.container,
+          ]}>
+            <View style={inlineTime&&{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',gap:8}}>
+              {message.media_path
+                ? <ChatMedia message={message} say={say} showAlert={Alert.alert} surface={chatAppearance.background} ink={chatInk} color={appearance.ink}/>
+                : <Text style={[appearance.text,inlineTime&&{flexShrink:1}]}>{message.body}</Text>}
+              {sentAt&&<Text style={{fontSize:10,marginTop:inlineTime?0:4,textAlign:'right',color:appearance.time||appearance.ink}}>{sentAt.toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}
+            </View>
+          </View>
+        </React.Fragment>;
+      })}
+    </ScrollView>
+  </View>
+  <View style={{borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:chatLine}}>
+    <ChatMediaTools key={thread.id+':'+user.id} say={say} showAlert={Alert.alert} accent={chatAction} disabled={busy} send={async (uri,kind,encoded)=>{
+      await sendChatMedia(thread.id,user.id,uri,kind,encoded);
+      if(currentThreadId.current===thread.id&&currentUserId.current===user.id) await refreshMessages();
+    }}/>
+    {salesEmojiOpen&&<ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')}
+      style={{backgroundColor:chatSurface,borderRadius:8,maxHeight:150}} contentContainerStyle={{flexDirection:'row',flexWrap:'wrap'}}>
+      {['💰','🤝','🏷️','🛒','💵','✅','📍','🔒','🔥','⏰','📦','⭐','👍','🙏','💲','👑'].map(emoji=><TouchableOpacity key={emoji} accessibilityRole="button" accessibilityLabel={emoji}
+        onPress={()=>setDraft(value=>value+emoji)} style={{width:'25%',alignItems:'center',padding:8}}><Text style={{fontSize:22}}>{emoji}</Text></TouchableOpacity>)}
+    </ScrollView>}
+    <View style={{flexDirection:'row',alignItems:'flex-end',gap:6,paddingBottom:4}}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')}
+        accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(value=>!value)}
+        style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}>
+        <ChatIcon name="happy-outline" size={19} color={chatAction}/>
+      </TouchableOpacity>
+      <TextInput style={{flex:1,minHeight:44,maxHeight:90,fontSize:15,borderRadius:10,paddingHorizontal:11,paddingVertical:10,
+        backgroundColor:chatSurface,color:readableText(chatInk,chatSurface)}}
+        multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')}
+        placeholderTextColor={readableText(chatMuted,chatSurface)}/>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')}
+        style={{width:44,height:44,borderRadius:10,backgroundColor:'#216747',alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}}
+        onPress={sendMessage} disabled={busy||!draft.trim()}>
+        <ChatIcon name="send" size={18} color="#FFFFFF"/>
+      </TouchableOpacity>
+    </View>
+  </View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' && !user ? (
@@ -1013,6 +1073,19 @@ image_urls: imageUrls, ...coords
           {user&&profilePage==='premium'&&<PremiumSettings key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} resolveLook={resolveChatLook} renderWallpaper={renderChatWallpaper} renderMessage={renderMessageAppearance} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='appearance'&&<View style={{gap:12}}><Text style={styles.sectionTitle}>{say('Apariencia','Appearance')}</Text>{[['light-modern',say('Blanco moderno','Modern white')],['',say('Negro y dorado original','Original black and gold')]].map(([id,label])=><TouchableOpacity key={id} accessibilityRole="button" onPress={()=>chooseTheme(id)} style={[styles.secondaryButton,{borderColor:(themeId||'')===id?COLORS.green:COLORS.line,borderWidth:2}]}><Text style={styles.secondaryText}>{label}{(themeId||'')===id?' ✓':''}</Text></TouchableOpacity>)}</View>}
+          {user&&profilePage==='appearance'&&<View style={{gap:8,marginTop:16}}>
+            <Text style={styles.sectionTitle}>{say('Apariencia de conversaciones','Chat appearance')}</Text>
+            {[
+              ['auto',say('Automático','Automatic')],
+              ['light',say('Blanco','Light')],
+              ['dark',say('Oscuro','Dark')],
+              ...(benefits?.premium||customChat?[['custom',say('Personalizado','Custom')]]:[]),
+            ].map(([mode,label])=><TouchableOpacity key={mode} accessibilityRole="radio" accessibilityState={{checked:chatLook.mode===mode}}
+              onPress={()=>saveChatLook({...chatLook,mode})}
+              style={[styles.secondaryButton,{borderColor:chatLook.mode===mode?COLORS.green:COLORS.line}]}>
+              <Text style={styles.secondaryText}>{label}{chatLook.mode===mode?' ✓':''}</Text>
+            </TouchableOpacity>)}
+          </View>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[

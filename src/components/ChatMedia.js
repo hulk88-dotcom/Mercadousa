@@ -2,6 +2,7 @@ import { toByteArray } from 'base64-js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Audio } from 'expo-av';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
 import { supabase } from '../lib/supabase';
@@ -28,7 +29,7 @@ export async function sendChatMedia(threadId, senderId, uri, kind, encoded) {
   if (error) throw error;
 }
 
-export function ChatMediaTools({ say, send, disabled, accent, showAlert = Alert.alert, surface = '#191713', line = '#80652D' }) {
+export function ChatMediaTools({ say, send, disabled, accent, showAlert = Alert.alert }) {
   const [mode, setMode] = useState('');
   const pending = useRef(false);
   const recorder = useRef(null);
@@ -95,18 +96,21 @@ export function ChatMediaTools({ say, send, disabled, accent, showAlert = Alert.
     timer.current = setTimeout(() => run(() => finish(false)), 120000);
   }
 
-  const button = (label, action, glyph) => <TouchableOpacity key={label} accessibilityRole="button" disabled={disabled} onPress={() => run(action)} style={{minWidth:44,minHeight:44,paddingVertical:4,paddingHorizontal:10,alignItems:'center',borderWidth:1,borderColor:line,borderRadius:14,backgroundColor:surface}}>
-    {glyph&&<Text style={{color:accent,fontSize:17,marginBottom:0}}>{glyph}</Text>}<Text numberOfLines={2} style={{color: accent, fontWeight: '600',fontSize:10,textAlign:'center'}}>{label}</Text>
+  const button = (label, action, icon) => <TouchableOpacity key={label} accessibilityRole="button"
+    accessibilityLabel={label} disabled={disabled} onPress={() => run(action)}
+    style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',opacity:disabled?0.5:1}}>
+    {icon ? <Ionicons name={icon} size={18} color={accent}/>
+      : <Text style={{color:accent,fontWeight:'600',fontSize:12}}>{label}</Text>}
   </TouchableOpacity>;
 
-  return <View style={{flexDirection: 'row', gap:8, paddingVertical:3, justifyContent:'center'}}>
+  return <View style={{flexDirection:'row',gap:8,justifyContent:mode==='recording'?'center':'flex-start'}}>
     {mode === 'recording' ? <>
       {button(say('Enviar audio', 'Send voice note'), () => finish(true))}
       {button(say('Cancelar grabación', 'Cancel recording'), () => finish(false))}
     </> : <>
-      {button(say('Cámara', 'Camera'), () => image(true), '📷')}
-      {button(say('Galería', 'Gallery'), () => image(false), '▧')}
-      {button(say('Audio', 'Audio'), record, '🎙')}
+      {button(say('Cámara', 'Camera'), () => image(true), 'camera-outline')}
+      {button(say('Galería', 'Gallery'), () => image(false), 'images-outline')}
+      {button(say('Micrófono', 'Microphone'), record, 'mic-outline')}
     </>}
   </View>;
 }

@@ -38,19 +38,25 @@ export function readChatLook(raw) {
   return { ...DEFAULT_CHAT_LOOK, model: saved.square ? 'square' : 'classic', ...saved };
 }
 
-export function chatColors(look, systemLight, appTheme, country) {
+const LIGHT_CHAT = {
+  background: '#FFFFFF', sent: '#DAEFE3', received: '#F0F2F1',
+  color: '#202823', sentText: '#173B2A',
+};
+
+const DARK_CHAT = {
+  background: '#101211', sent: '#193C2C', received: '#252927',
+  color: '#F0F3F1', sentText: '#EDF8F0',
+};
+
+export function chatColors(look, appTheme) {
   if (look.mode === 'custom') return look;
-  const light = look.mode === 'light' || (look.mode === 'auto' && systemLight);
-  if (look.mode === 'auto' && (appTheme.light || country)) {
-    return {
-      ...DEFAULT_CHAT_LOOK, background: appTheme.bg, pattern: null,
-      received: appTheme.light ? '#E8F2EC' : appTheme.white, sent: appTheme.green,
-      color: appTheme.navy, sentText: appTheme.onAccent,
-    };
-  }
-  return light
-    ? { ...DEFAULT_CHAT_LOOK, pattern: null, background: '#F7F7F8', received: '#E5E7EB', color: '#202020' }
-    : DEFAULT_CHAT_LOOK;
+  const light = look.mode === 'light' || (look.mode === 'auto' && appTheme.light);
+  return {
+    ...DEFAULT_CHAT_LOOK,
+    ...(light ? LIGHT_CHAT : DARK_CHAT),
+    mode: look.mode,
+    pattern: null, size: 15, radius: 8, border: 0, spacing: 6, width: 88,
+  };
 }
 
 function channels(hex) {
@@ -93,6 +99,17 @@ export function wallpaperOpacity(look) {
 }
 
 export function messageAppearance(look, own, defaultBorder) {
+  if (look.mode !== 'custom') {
+    const backgroundColor = own ? look.sent : look.received;
+    const ink = readableText(own ? look.sentText : look.color, backgroundColor);
+    return {
+      container: { backgroundColor, borderRadius: look.radius, paddingHorizontal: 11, paddingVertical: 7 },
+      ink,
+      time: readableText(own ? '#496958' : '#5D6760', backgroundColor),
+      text: { color: ink, fontSize: look.size, lineHeight: 21 },
+    };
+  }
+
   const [model, , , radius, width, corners = [], borderStyle = 'solid', diagonal] =
     BUBBLE_MODELS.find(entry => entry[0] === look.model) || BUBBLE_MODELS[0];
   const tone = own ? look.sent : look.received;
