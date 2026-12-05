@@ -95,18 +95,18 @@ export function ChatMediaTools({ say, send, disabled, accent }) {
     timer.current = setTimeout(() => run(() => finish(false)), 120000);
   }
 
-  const button = (label, action) => <TouchableOpacity key={label} accessibilityRole="button" disabled={disabled} onPress={() => run(action)} style={{padding: 10}}>
-    <Text style={{color: accent, fontWeight: '700'}}>{label}</Text>
+  const button = (label, action, glyph) => <TouchableOpacity key={label} accessibilityRole="button" disabled={disabled} onPress={() => run(action)} style={{flex:1,minWidth:0,paddingVertical:8,paddingHorizontal:3,alignItems:'center',borderWidth:1,borderColor:'#80652D',borderRadius:14,backgroundColor:'#191713'}}>
+    {glyph&&<Text style={{color:accent,fontSize:22,marginBottom:3}}>{glyph}</Text>}<Text numberOfLines={2} style={{color: accent, fontWeight: '600',fontSize:12,textAlign:'center'}}>{label}</Text>
   </TouchableOpacity>;
 
-  return <View style={{flexDirection: 'row', flexWrap: 'wrap'}}>
+  return <View style={{flexDirection: 'row', gap:8, paddingVertical:6}}>
     {mode === 'recording' ? <>
       {button(say('Enviar audio', 'Send voice note'), () => finish(true))}
       {button(say('Cancelar grabación', 'Cancel recording'), () => finish(false))}
     </> : <>
-      {button(say('Cámara', 'Camera'), () => image(true))}
-      {button(say('Galería', 'Gallery'), () => image(false))}
-      {button(say('Grabar audio', 'Record audio'), record)}
+      {button(say('Cámara', 'Camera'), () => image(true), '📷')}
+      {button(say('Galería', 'Gallery'), () => image(false), '▧')}
+      {button(say('Grabar audio', 'Record audio'), record, '🎙')}
     </>}
   </View>;
 }
