@@ -974,7 +974,7 @@ image_urls: imageUrls, ...coords
   </View>
   ) : tab === 'profile' && !user ? (
         <ScrollView contentContainerStyle={styles.page}>
-          {previewMode==='guest'&&<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setPreview(null)}>
+          {previewMode==='guest'&&<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>Alert.alert(say('Volver a Premium','Return to Premium'),say('Regresa a tu cuenta real y recupera sus beneficios. No se realizará ningún cobro.','Return to your actual account and restore its benefits. No charge will be made.'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Confirmar','Confirm'),onPress:()=>setPreview(null)}])}>
             <Text style={styles.secondaryText}>{say('Salir de la simulación','Exit preview')}</Text>
           </TouchableOpacity>}
           <View style={[styles.profileBox,{gap:14,alignItems:'center',padding:24}]}>
@@ -1054,6 +1054,7 @@ image_urls: imageUrls, ...coords
             {user && <TouchableOpacity style={styles.secondaryButton} onPress={() => setSellerId(user.id)}><Text style={styles.secondaryText}>{say('Ver mi perfil público','View my public profile')}</Text></TouchableOpacity>}
             <TouchableOpacity style={styles.primaryButton} onPress={async () => { if (!user) return setAuthOpen(true); const {error}=await supabase.auth.signOut(); if(error) Alert.alert(t.error,error.message); }}><Text style={styles.primaryText}>{user ? say('Cerrar sesión','Sign out') : t.signInRegister}</Text></TouchableOpacity>
           </View>
+          {user&&!benefits?.premium&&<TouchableOpacity style={styles.profileBox} onPress={()=>setProfilePage('premium')}><Text style={{color:'#B8860B',fontWeight:'800'}}>👑 MercadoUSA Premium</Text><Text style={styles.bodyText}>{say('Descubre los beneficios exclusivos y personaliza tu experiencia.','Discover exclusive benefits and customize your experience.')}</Text><Text style={styles.secondaryText}>{say('Ver beneficios Premium','Explore Premium benefits')}</Text></TouchableOpacity>}
           {user&&<View style={styles.profileBox}><Text style={styles.sectionTitle}>{say('Completa tu perfil','Complete your profile')}</Text><Text style={styles.bodyText}>{[user.email_confirmed_at,user.user_metadata?.display_name,user.user_metadata?.avatar_url||user.user_metadata?.avatar_preset].filter(Boolean).length}/3</Text></View>}
           {[
             [say('Mis ventas','My sales'),[
