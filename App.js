@@ -412,6 +412,7 @@ function Marketplace() {
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState([]);
   const [profilePage,setProfilePage]=useState(null);
+  useEffect(()=>{if(!user){setProfilePage(null);setThread(null);setMessageResult(null);setFavorites([]);setTab(prev=>prev==='favorites'||prev==='messages'?'home':prev);}},[user?.id]);
   const profileParent=useRef(null);
   function openSettingsChild(page){profileParent.current='preferences';setProfilePage(page);}
   function backProfilePage(){const parent=profileParent.current;profileParent.current=null;setProfilePage(parent);}
@@ -787,7 +788,7 @@ image_urls: imageUrls, ...coords
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={{flexDirection:'row', alignItems:'center', gap:6}}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#D4AF37" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="#202020"/></svg>'}/></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{if(!user){setAuthOpen(true);return;}setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#D4AF37" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="#202020"/></svg>'}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
 <Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
 {unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
@@ -844,7 +845,17 @@ image_urls: imageUrls, ...coords
   <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderTopWidth:1,borderTopColor:lightChat?'#0002':'#fff2'}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Emoticonos de ventas','Sales emojis')} accessibilityState={{expanded:salesEmojiOpen}} onPress={()=>setSalesEmojiOpen(v=>!v)} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><SvgXml width={27} height={27} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9h.01M15 9h.01"/></svg>'}/></TouchableOpacity><TextInput style={[styles.fieldInput,{flex:1,fontSize:16,borderRadius:22,marginBottom:0,maxHeight:90,paddingVertical:9,backgroundColor:lightChat?'#FFFFFF':'#191919',borderColor:'#80652D',color:chatInk}]} multiline value={draft} onChangeText={setDraft} placeholder={say('Escribe un mensaje','Write a message')} placeholderTextColor={chatMuted}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Enviar','Send')} style={{width:48,height:48,borderRadius:24,backgroundColor:COLORS.green,alignItems:'center',justifyContent:'center',opacity:busy||!draft.trim()?0.5:1}} onPress={sendMessage} disabled={busy||!draft.trim()}><Ionicons name="send" size={22} color="#111"/></TouchableOpacity></View>
   </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
-  ) : tab === 'profile' ? (
+  ) : tab === 'profile' && !user ? (
+        <ScrollView contentContainerStyle={styles.page}>
+          <View style={[styles.profileBox,{gap:14,alignItems:'center',padding:24}]}>
+            <Ionicons name="person-circle-outline" size={72} color={COLORS.green}/>
+            <Text style={styles.sectionTitle}>{say('Bienvenido a MercadoUSA','Welcome to MercadoUSA')}</Text>
+            <Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Explora productos como invitado. Crea una cuenta gratuita para comprar, vender y enviar mensajes.','Browse listings as a guest. Create a free account to buy, sell and message.')}</Text>
+            <TouchableOpacity style={[styles.primaryButton,{alignSelf:'stretch'}]} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signInRegister}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={()=>setTab('home')}><Text style={styles.secondaryText}>{say('Seguir explorando','Continue browsing')}</Text></TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : tab === 'profile' ? (
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
           <View style={styles.profileBox}>
@@ -941,13 +952,13 @@ image_urls: imageUrls, ...coords
               ))}
             </View>
           ))}
-          <Modal visible={!!profilePage} onRequestClose={backProfilePage} animationType="slide">
+          <Modal visible={!!user&&!!profilePage} onRequestClose={backProfilePage} animationType="slide">
             <SafeAreaView style={styles.modalSafe}>
               <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
                 <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={backProfilePage}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
-          {profilePage==='premium'&&<PremiumSettings key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
+          {user&&profilePage==='premium'&&<PremiumSettings key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='preferences'&&<>
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
@@ -1071,9 +1082,9 @@ image_urls: imageUrls, ...coords
       {!fullChat&&<CountryArt id={themeId} height={18}/>}
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
-        <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
+        <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
   <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color="#121212"/></TouchableOpacity>
-        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => setTab('messages')}/>
+        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => user?setTab('messages'):setAuthOpen(true)}/>
         <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
       </View>}
 
