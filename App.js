@@ -825,7 +825,7 @@ image_urls: imageUrls, ...coords
   return (
     <SafeAreaView style={[styles.safe,fullChat&&{backgroundColor:chatAppearance.background}]}>
       <StatusBar style={fullChat&&lightChat?"dark":"light"}/>
-      {!fullChat&&<Header/>}{!fullChat&&<CountryArt id={themeId} height={tab==='home'?110:tab==='profile'?100:44} section={tab}/>}
+      {!fullChat&&<Header/>}{!fullChat&&<CountryArt id={themeId} height={tab==='home'?72:tab==='profile'?60:44} section={tab}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
@@ -1079,7 +1079,7 @@ image_urls: imageUrls, ...coords
           {/* Reserved banner only; no ad requests until a provider is configured. */}
         </ScrollView>
       )}
-      {!fullChat&&<CountryArt id={themeId} height={18}/>}
+      
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
@@ -1475,17 +1475,44 @@ function ChatPattern({index,preview=false}){
 }
 const DEFAULT_CHAT_LOOK={pattern:25,mode:'auto',size:16,color:'#FFFFFF',square:false,background:'#090909',sent:'#F2C14E',received:'#263442',sentText:'#111111',family:undefined,padding:12,designRevision:2};
 function countryColors(id){return id==='country-us'?{navy:'#FFFFFF',green:'#F3C95D',bg:'#081B3A',white:'#142D55',muted:'#C4D4EB',line:'#9D3447'}:id==='country-mx'?{navy:'#FFFFFF',green:'#F2CE64',bg:'#073A29',white:'#104D37',muted:'#D0E8DA',line:'#B44845'}:null;}
-function CountryArt({id,height=85,section='home'}){
- if(!countryColors(id))return null;
- const mx=id==='country-mx';
- const sky='<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#102c58"/><stop offset="1" stop-color="#f6a85b"/></linearGradient><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#0ab8b6"/><stop offset="1" stop-color="#07577c"/></linearGradient></defs><rect width="360" height="150" fill="url(#sky)"/><circle cx="285" cy="40" r="24" fill="#ffd58a"/>';
- const pyramid='<path d="M0 150L35 104H53V91H70V78H88V65H105V51H125V65H142V78H160V91H177V104H195L230 150Z" fill="#c6a26a" stroke="#79592f"/><path d="M100 150L112 65H119L137 150Z" fill="#e8c88a"/>';
- const city=Array.from({length:18},(_,i)=>{const h=30+(i*37)%83;return '<rect x="'+(i*21)+'" y="'+(150-h)+'" width="17" height="'+h+'" fill="'+(i%2?'#183957':'#10223d')+'"/>'+Array.from({length:Math.floor(h/12)},(_,j)=>'<rect x="'+(i*21+5)+'" y="'+(155-h+j*12)+'" width="5" height="5" fill="#f9cf79"/>').join('')}).join('');
- const flowers=Array.from({length:12},(_,i)=>'<g transform="translate('+(15+i*30)+' 135)"><circle r="12" fill="'+['#e84458','#ffb72f','#ec6bba'][i%3]+'"/><circle r="5" fill="#ffe47c"/><path d="M-12 10l-9 -7 3 12M12 10l9 -7 -3 12" fill="#45a85e"/></g>').join('');
- const coast='<path d="M0 95Q120 75 360 95V150H0Z" fill="url(#sea)"/><path d="M0 127Q180 96 360 125V150H0Z" fill="#f7d69a"/><path d="M250 125Q255 65 280 39" stroke="#72502c" stroke-width="7" fill="none"/><path d="M280 39Q240 10 220 45Q260 25 280 39Q300 4 340 28Q300 25 280 39Q320 40 335 68Q300 48 280 39" fill="#16834b"/>';
- const church='<path d="M105 150V76H130V53H145V76H160V150M180 150V65H196V38H210V65H230V150M160 150V98H180V150" fill="#d8a05a" stroke="#8c522f" stroke-width="2"/><path d="M196 38V25M190 31H202M137 53V41M131 47H143" stroke="#f9dc91" stroke-width="3"/>';
- const xml='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 150">'+sky+(mx?(section==='chat'?church:section==='profile'?coast:pyramid+ '<path d="M230 100Q300 80 360 100V150H230Z" fill="url(#sea)"/>')+flowers:city+'<path d="M0 140Q180 120 360 140" stroke="#c43b50" stroke-width="10" fill="none"/><path d="M0 149Q180 129 360 149" stroke="#fff" stroke-width="6" fill="none"/>')+'</svg>';
- return <View pointerEvents="none" style={{height,borderRadius:12,overflow:'hidden',marginVertical:4}}>{mx&&section==='profile'?<Image source={landscapes.find(p=>p.id==='cancun').image} style={{width:'100%',height:'100%'}} resizeMode="cover"/>:<SvgXml xml={xml} width="100%" height="100%" preserveAspectRatio="xMidYMid slice"/>}</View>;
+const COUNTRY_PHOTO_PLACES={
+ 'country-mx':['Chichen Itza','Teotihuacan','Tulum ruins','Cancun beach','Isla Mujeres','Cozumel beach','Bacalar lagoon','Holbox beach','Cenote Ik Kil','Cenote Dos Ojos','Palenque ruins','Uxmal ruins','Monte Alban','Calakmul','El Tajin','Guanajuato city','San Miguel de Allende','Oaxaca city','Puebla cathedral','Morelia cathedral','Taxco Guerrero','Queretaro historic center','Merida Yucatan','Campeche city','Valladolid Yucatan','Izamal','San Cristobal de las Casas','Sumidero Canyon','Agua Azul waterfalls','Misol Ha waterfall','Hierve el Agua','Puerto Escondido beach','Mazunte beach','Huatulco bay','Puerto Vallarta beach','Sayulita beach','Los Cabos arch','Balandra beach','La Paz Baja California waterfront','Loreto Baja California','Copper Canyon Mexico','Basaseachi waterfall','Pena de Bernal','Real de Catorce','Xilitla Las Pozas','Huasteca Potosina waterfall','Nevado de Toluca','Popocatepetl volcano','Mexico City Palacio de Bellas Artes','Xochimilco canals'],
+ 'country-us':['New York Manhattan skyline','Chicago skyline','Miami skyline','Los Angeles downtown skyline','San Francisco skyline','Boston skyline','Seattle skyline','Las Vegas skyline','Houston skyline','Dallas skyline','Austin skyline','San Antonio downtown','Philadelphia skyline','Washington DC city','Atlanta skyline','Denver skyline','San Diego skyline','Portland Oregon skyline','Phoenix skyline','Detroit skyline','Minneapolis skyline','Milwaukee skyline','Cleveland skyline','Pittsburgh skyline','Cincinnati skyline','Columbus Ohio skyline','Indianapolis skyline','St Louis skyline','Kansas City skyline','Nashville skyline','Memphis skyline','New Orleans skyline','Baltimore skyline','Charlotte skyline','Raleigh skyline','Richmond Virginia skyline','Norfolk Virginia skyline','Tampa skyline','Orlando skyline','Jacksonville skyline','Fort Lauderdale skyline','Savannah Georgia downtown','Charleston South Carolina downtown','Salt Lake City skyline','Sacramento skyline','San Jose California skyline','Oakland skyline','Honolulu skyline','Providence skyline','Buffalo New York skyline']
+};
+const countryPhotoCache=new Map();
+async function loadCountryPhoto(place){
+ if(countryPhotoCache.has(place))return countryPhotoCache.get(place);
+ const task=(async()=>{
+ const params='action=query&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch='+encodeURIComponent(place+' filetype:bitmap')+'&prop=imageinfo&iiprop=url%7Cextmetadata%7Cmime&iiurlwidth=640&format=json&origin=*';
+ const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params);
+ if(!response.ok)throw Error('Photo unavailable');
+ const data=await response.json();
+ const pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ const clean=v=>String(v||'').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').trim();
+ for(const p of pages){const info=p.imageinfo?.[0],m=info?.extmetadata||{},license=clean(m.LicenseShortName?.value),author=clean(m.Artist?.value),licenseUrl=m.LicenseUrl?.value;
+ if(!info?.thumburl||!/^image\/(jpeg|png)$/.test(info.mime||'')||!/^(CC BY(?:-SA)? [234]\.\d|CC0|Public domain)$/i.test(license)||(!author&&!/public domain|CC0/i.test(license)))continue;
+ return {uri:info.thumburl,author,license,licenseUrl,source:info.descriptionurl,place};
+ }return null;
+ })();countryPhotoCache.set(place,task);try{const result=await task;if(!result)countryPhotoCache.delete(place);return result;}catch(e){countryPhotoCache.delete(place);throw e;}
+}
+function CountryArt({id,height=65,section='home'}){
+ const [hour,setHour]=useState(()=>Math.floor(Date.now()/3600000));
+ const [photo,setPhoto]=useState(null);
+ useEffect(()=>{const tick=()=>setHour(Math.floor(Date.now()/3600000));const timer=setInterval(tick,15000);const sub=AppState.addEventListener('change',state=>{if(state==='active')tick();});return()=>{clearInterval(timer);sub.remove();};},[]);
+ const places=COUNTRY_PHOTO_PLACES[id];
+ const offset=section==='profile'?17:section==='chat'?29:0;
+ const place=places?.[(hour+offset)%places.length];
+ useEffect(()=>{let active=true;setPhoto(null);if(place)loadCountryPhoto(place).then(p=>{if(active)setPhoto(p);}).catch(()=>{});return()=>{active=false;};},[place]);
+ if(!places)return null;
+ const fallback=id==='country-mx'?landscapes.find(p=>p.id==='cancun'):null;
+ const current=photo?.place===place?photo:null;
+ const source=current?{uri:current.uri}:fallback?.image;
+ if(!source)return null;
+ const h=Math.min(height,section==='home'?76:60);
+ return <View style={{height:h,borderRadius:10,overflow:'hidden',marginVertical:3,backgroundColor:countryColors(id).white}}>
+ <Image source={source} style={{width:'100%',height:'100%'}} resizeMode="cover" fadeDuration={350}/>
+ {h>=40&&<View style={{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'#000A',paddingHorizontal:7,paddingVertical:2}}><Text numberOfLines={1} style={{color:'#fff',fontSize:9}}>{current?current.place+' · '+current.author+' · '+current.license:'Cancún · '+fallback.author+' · '+fallback.license}</Text></View>}
+ </View>;
 }
 function ThemeCatalog({say,premium}){
  const {COLORS,styles,themeId,chooseTheme}=useContext(AppThemeContext);
