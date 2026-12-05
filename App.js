@@ -1124,8 +1124,13 @@ image_urls: imageUrls, ...coords
               </View>
               {origin&&Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude)&&<Text style={styles.muted}>{Math.round(miles(origin,selected))} mi · {say('Distancia aproximada','Approximate distance')}</Text>}
               {selected.seller_id&&user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
-              <Text style={styles.sectionTitle}>{t.description}</Text>
-              <Text style={styles.bodyText}>{selected.description || t.noDescription}</Text>
+              <View style={{borderWidth:1.5,borderColor:COLORS.green,borderRadius:18,marginVertical:12,overflow:'hidden',backgroundColor:COLORS.bg}}>
+                <View style={{flexDirection:'row',alignItems:'center',gap:10,padding:14,borderBottomWidth:1,borderBottomColor:COLORS.line}}>
+                  <Text accessibilityElementsHidden style={{color:COLORS.green,fontSize:24}}>▤</Text>
+                  <Text accessibilityRole="header" style={{color:COLORS.navy,fontSize:19,fontWeight:'800',flex:1}}>{t.description}</Text>
+                </View>
+                <View style={{padding:16,minHeight:65}}><Text style={[styles.bodyText,{margin:0,lineHeight:23}]}>{selected.description || t.noDescription}</Text></View>
+              </View>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{say('Entrega en persona','In-person pickup')}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
               {selected.seller_id && <SellerSummary key={selected.seller_id} sellerId={selected.seller_id} say={say} onOpen={()=>setSellerId(selected.seller_id)}/>}
               {selected.seller_id && user?.id !== selected.seller_id && Number(selected.price)>=0.50 && selected.category!=='Professional Services' && selected.status==='active' &&
