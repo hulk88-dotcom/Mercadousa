@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 15', () => {
+test('Android keeps the existing package ID and advances to versionCode 16', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.2');
+  assert.equal(expo.version, '1.3.3');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 15);
+  assert.equal(expo.android.versionCode, 16);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -168,4 +168,53 @@ test('the Android app has no undeclared runtime references', async () => {
     },
   });
   assert.deepEqual(unresolved, []);
+});
+
+test('Mexico Premium includes 50 unique licensed photographs and offline assets', () => {
+  const photos = JSON.parse(readFileSync(new URL('../src/data/mexicoPhotos.json', import.meta.url)));
+  const assets = new URL('../assets/mexico/', import.meta.url);
+  const registry = readFileSync(new URL('../src/data/mexicoPhotos.js', import.meta.url), 'utf8');
+  assert.equal(photos.length, 50);
+  for (const field of ['id', 'source', 'city']) {
+    assert.equal(new Set(photos.map(photo => photo[field])).size, 50);
+  }
+  assert.deepEqual(readdirSync(assets).sort(), photos.map(({id}) => id + '.jpg').sort());
+  for (const photo of photos) {
+    assert.match(photo.source, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+    assert.match(photo.license, /^CC BY(?:-SA)? [234]\.0(?: [A-Z]{2})?$|^CC0$/);
+    assert.match(photo.licenseUrl, /^https:\/\/creativecommons\.org\//);
+    assert.ok(photo.author.trim() && photo.title.trim());
+    const file = photo.id + '.jpg';
+    assert.ok(registry.includes('/mexico/' + file));
+    assert.equal(readFileSync(new URL(file, assets)).readUInt16BE(), 0xffd8);
+  }
+});
+
+test('Mexico rotates hourly through the catalog and restores manual and pinned preferences', async () => {
+  const { mexicoPhoto, readMexicoTheme, ROTATION_HOUR } = await import('../src/data/mexicoTheme.mjs');
+  const photos = JSON.parse(readFileSync(new URL('../src/data/mexicoPhotos.json', import.meta.url)));
+  const defaults = readMexicoTheme('invalid', photos);
+  const start = Math.floor(Date.UTC(2026, 11, 5) / ROTATION_HOUR);
+  const cycle = Array.from({length: 50}, (_, index) => mexicoPhoto(photos, defaults, start + index).id);
+  assert.equal(new Set(cycle).size, 50);
+  assert.equal(mexicoPhoto(photos, defaults, start + 50).id, cycle[0]);
+  for (const mode of ['manual', 'pinned']) {
+    const preference = {enabled: true, mode, photoId: photos[7].id, color: '#bc09fa'};
+    const restored = readMexicoTheme(JSON.stringify(preference), photos);
+    assert.deepEqual(restored, {...preference, color: '#BC09FA'});
+    assert.equal(mexicoPhoto(photos, restored, start).id, photos[7].id);
+    assert.equal(mexicoPhoto(photos, restored, start + 600).id, photos[7].id);
+  }
+  assert.equal(readMexicoTheme('{"mode":"pinned","photoId":"removed-asset"}', photos).mode, 'auto');
+});
+
+test('theme personalization accepts the full RGB range and keeps button text readable', async () => {
+  const { normalizeColor, accentText } = await import('../src/data/mexicoTheme.mjs');
+  assert.equal(normalizeColor('#000000'), '#000000');
+  assert.equal(normalizeColor(' ffffff '), '#FFFFFF');
+  assert.equal(normalizeColor('#0405f6'), '#0405F6');
+  assert.equal(normalizeColor('#FFF'), null);
+  assert.equal(normalizeColor('#xyz123'), null);
+  assert.equal(accentText('#000000'), '#FFFFFF');
+  assert.equal(accentText('#FFFFFF'), '#000000');
 });

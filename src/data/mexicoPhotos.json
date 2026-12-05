@@ -1,0 +1,452 @@
+[
+  {
+    "id": "mx-01",
+    "city": "Ciudad de México",
+    "title": "CDMX - Paseo de la Reforma.jpg",
+    "author": "México en Fotos, A.C.",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CDMX_-_Paseo_de_la_Reforma.jpg"
+  },
+  {
+    "id": "mx-02",
+    "city": "Guadalajara",
+    "title": "Panorámica Guadalajara desde edificio Bansi hacia norte (cropped).jpg",
+    "author": "Isacdaavid",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Panor%C3%A1mica_Guadalajara_desde_edificio_Bansi_hacia_norte_(cropped).jpg"
+  },
+  {
+    "id": "mx-03",
+    "city": "Monterrey",
+    "title": "View of Monterrey (2015).jpg",
+    "author": "Rick González",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_Monterrey_(2015).jpg"
+  },
+  {
+    "id": "mx-04",
+    "city": "Puebla",
+    "title": "Catedral de Puebla, México, 2013-10-11, DD 13.JPG",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Catedral_de_Puebla,_M%C3%A9xico,_2013-10-11,_DD_13.JPG"
+  },
+  {
+    "id": "mx-05",
+    "city": "Mérida",
+    "title": "One of Merida's twin mansions “Las Casas Gemelas”.jpg",
+    "author": "Matthew T Rader, https://matthewtrader.com",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:One_of_Merida's_twin_mansions_%E2%80%9CLas_Casas_Gemelas%E2%80%9D.jpg"
+  },
+  {
+    "id": "mx-06",
+    "city": "Oaxaca de Juárez",
+    "title": "El teatro Macedonio Alcalá Oaxaca Mexico.jpg",
+    "author": "Nsaum75",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:El_teatro_Macedonio_Alcal%C3%A1_Oaxaca_Mexico.jpg"
+  },
+  {
+    "id": "mx-07",
+    "city": "Guanajuato",
+    "title": "Basílica Colegiata de Nuestra Señora de Guanajuato 2.2 (cropped).jpg",
+    "author": "Sandra Dominic Saldaña Garcia",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bas%C3%ADlica_Colegiata_de_Nuestra_Se%C3%B1ora_de_Guanajuato_2.2_(cropped).jpg"
+  },
+  {
+    "id": "mx-08",
+    "city": "San Miguel de Allende",
+    "title": "HouseCanalAllende.JPG",
+    "author": "AlejandroLinaresGarcia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:HouseCanalAllende.JPG"
+  },
+  {
+    "id": "mx-09",
+    "city": "Morelia",
+    "title": "PalacioFederalMorelia.JPG",
+    "author": "AlejandroLinaresGarcia",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:PalacioFederalMorelia.JPG"
+  },
+  {
+    "id": "mx-10",
+    "city": "Querétaro",
+    "title": "Panorámica Jardín Zenea.jpg",
+    "author": "Microstar",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Panor%C3%A1mica_Jard%C3%ADn_Zenea.jpg"
+  },
+  {
+    "id": "mx-11",
+    "city": "Campeche",
+    "title": "Facades in Old City with Cathedral at Rear - Campeche - Mexico.jpg",
+    "author": "Adam Jones, Ph.D.",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Facades_in_Old_City_with_Cathedral_at_Rear_-_Campeche_-_Mexico.jpg"
+  },
+  {
+    "id": "mx-12",
+    "city": "Valladolid",
+    "title": "Cenote Zací 01.jpg",
+    "author": "Haakon S. Krohn",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cenote_Zac%C3%AD_01.jpg"
+  },
+  {
+    "id": "mx-13",
+    "city": "Izamal",
+    "title": "Convento de San Antonio - Izamal - 2012.jpg",
+    "author": "Martinbeaulne",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Convento_de_San_Antonio_-_Izamal_-_2012.jpg"
+  },
+  {
+    "id": "mx-14",
+    "city": "San Cristóbal de las Casas",
+    "title": "Sancris08.jpg",
+    "author": "Omar91",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sancris08.jpg"
+  },
+  {
+    "id": "mx-15",
+    "city": "Taxco",
+    "title": "Santa Prisca en Taxco, Guerrero.JPG",
+    "author": "Carlos Roberto Gobe",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Santa_Prisca_en_Taxco,_Guerrero.JPG"
+  },
+  {
+    "id": "mx-16",
+    "city": "Zacatecas",
+    "title": "CSMLMZZAC002.JPG",
+    "author": "Carlos Martell Muñoz",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CSMLMZZAC002.JPG"
+  },
+  {
+    "id": "mx-17",
+    "city": "Aguascalientes",
+    "title": "Teatro Morelos - panoramio.jpg",
+    "author": "jc_castaneda",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Teatro_Morelos_-_panoramio.jpg"
+  },
+  {
+    "id": "mx-18",
+    "city": "San Luis Potosí",
+    "title": "Catedral SLP cielo.jpg",
+    "author": "JaviQuistiano",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Catedral_SLP_cielo.jpg"
+  },
+  {
+    "id": "mx-19",
+    "city": "Durango",
+    "title": "PlazaIVCentenario003.jpg",
+    "author": "Thelmadatter",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:PlazaIVCentenario003.jpg"
+  },
+  {
+    "id": "mx-20",
+    "city": "Chihuahua",
+    "title": "Obelisco Batalla del Arroyo del Mortero.jpg",
+    "author": "Levi Martinez-Reza",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Obelisco_Batalla_del_Arroyo_del_Mortero.jpg"
+  },
+  {
+    "id": "mx-21",
+    "city": "Ciudad Juárez",
+    "title": "Ciudad Juárez, skyline.jpg",
+    "author": "Alejandro Rosales",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ciudad_Ju%C3%A1rez,_skyline.jpg"
+  },
+  {
+    "id": "mx-22",
+    "city": "Hermosillo",
+    "title": "Plaza Bicentenario in Hermosillo, SON.jpg",
+    "author": "Artotem from Here, There, and...",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Plaza_Bicentenario_in_Hermosillo,_SON.jpg"
+  },
+  {
+    "id": "mx-23",
+    "city": "Tijuana",
+    "title": "Templo Tijuana Mexico (cropped).jpg",
+    "author": "Isai Armenta",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Templo_Tijuana_Mexico_(cropped).jpg"
+  },
+  {
+    "id": "mx-24",
+    "city": "Ensenada",
+    "title": "Baja09flickr-05 (4258690724).jpg",
+    "author": "in-boulder from Boulder",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Baja09flickr-05_(4258690724).jpg"
+  },
+  {
+    "id": "mx-25",
+    "city": "Mexicali",
+    "title": "Rectoria-uabc (cropped).JPG",
+    "author": "Armenta isai",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rectoria-uabc_(cropped).JPG"
+  },
+  {
+    "id": "mx-26",
+    "city": "La Paz",
+    "title": "Vista aérea del Museo de Arte de Baja California Sur 01.jpg",
+    "author": "ProtoplasmaKid",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Vista_a%C3%A9rea_del_Museo_de_Arte_de_Baja_California_Sur_01.jpg"
+  },
+  {
+    "id": "mx-27",
+    "city": "Cabo San Lucas",
+    "title": "Cabo San Lucas Los Arcos 3.jpg",
+    "author": "Stan Shebs",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cabo_San_Lucas_Los_Arcos_3.jpg"
+  },
+  {
+    "id": "mx-28",
+    "city": "Loreto",
+    "title": "Facade of Mision de Loreto - Loreto - Baja California Sur - Mexico - 02 (23894942365).jpg",
+    "author": "Adam Jones from Kelowna, BC, Canada",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Facade_of_Mision_de_Loreto_-_Loreto_-_Baja_California_Sur_-_Mexico_-_02_(23894942365).jpg"
+  },
+  {
+    "id": "mx-29",
+    "city": "Mazatlán",
+    "title": "Paseo en Yate Mazatlan.jpg",
+    "author": "Isisgarsot",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Paseo_en_Yate_Mazatlan.jpg"
+  },
+  {
+    "id": "mx-30",
+    "city": "Culiacán",
+    "title": "Vista panorámica de Culiacán.jpg",
+    "author": "FAL56",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Vista_panor%C3%A1mica_de_Culiac%C3%A1n.jpg"
+  },
+  {
+    "id": "mx-31",
+    "city": "Los Mochis",
+    "title": "Suburbs of Los Mochis, Sinaloa, Mexico.jpg",
+    "author": "Daniel Ramirez",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Suburbs_of_Los_Mochis,_Sinaloa,_Mexico.jpg"
+  },
+  {
+    "id": "mx-32",
+    "city": "Tepic",
+    "title": "Catedral de Tepic, Nayarit, MEXICO.jpg",
+    "author": "Christian Frausto Bernal",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Catedral_de_Tepic,_Nayarit,_MEXICO.jpg"
+  },
+  {
+    "id": "mx-33",
+    "city": "Puerto Vallarta",
+    "title": "Crkva u meksičkom gradu Puerto Vallarti.jpg",
+    "author": "August Dominus",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Crkva_u_meksi%C4%8Dkom_gradu_Puerto_Vallarti.jpg"
+  },
+  {
+    "id": "mx-34",
+    "city": "Colima",
+    "title": "Jardín Libertad, Colima.jpg",
+    "author": "Irene Soria Guzmán",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jard%C3%ADn_Libertad,_Colima.jpg"
+  },
+  {
+    "id": "mx-35",
+    "city": "Manzanillo",
+    "title": "QV Manzanillo11.jpg",
+    "author": "Rx 100e",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:QV_Manzanillo11.jpg"
+  },
+  {
+    "id": "mx-36",
+    "city": "Acapulco",
+    "title": "Museo Fuerte de San Diego.jpg",
+    "author": "Eefren",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Museo_Fuerte_de_San_Diego.jpg"
+  },
+  {
+    "id": "mx-37",
+    "city": "León",
+    "title": "Arquitectura de León, Guanajuato, México 07.jpg",
+    "author": "Juan Carlos Fonseca Mata",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Arquitectura_de_Le%C3%B3n,_Guanajuato,_M%C3%A9xico_07.jpg"
+  },
+  {
+    "id": "mx-38",
+    "city": "Toluca",
+    "title": "Toluca a los pies del nevado.jpg",
+    "author": "HernanLuna",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Toluca_a_los_pies_del_nevado.jpg"
+  },
+  {
+    "id": "mx-39",
+    "city": "Pachuca",
+    "title": "Cajasreales.jpg",
+    "author": "Scottnicholay",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cajasreales.jpg"
+  },
+  {
+    "id": "mx-40",
+    "city": "Tlaxcala",
+    "title": "Casa-Real---Tlaxcala.jpg",
+    "author": "Juan de la Malinche",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Casa-Real---Tlaxcala.jpg"
+  },
+  {
+    "id": "mx-41",
+    "city": "Cuernavaca",
+    "title": "JardinJuarez1.JPG",
+    "author": "Thelmadatter",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:JardinJuarez1.JPG"
+  },
+  {
+    "id": "mx-42",
+    "city": "Veracruz",
+    "title": "Teatro Francisco Javier Clavijero.jpg",
+    "author": "Alejandro borbolla",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Teatro_Francisco_Javier_Clavijero.jpg"
+  },
+  {
+    "id": "mx-43",
+    "city": "Xalapa",
+    "title": "Palacio de Gobierno de Xalapa 1.JPG",
+    "author": "Mónica Palacios-Rios",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Palacio_de_Gobierno_de_Xalapa_1.JPG"
+  },
+  {
+    "id": "mx-44",
+    "city": "Orizaba",
+    "title": "Palacio Municipal de Orizaba, 2025.jpg",
+    "author": "Wikijustbecause",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Palacio_Municipal_de_Orizaba,_2025.jpg"
+  },
+  {
+    "id": "mx-45",
+    "city": "Villahermosa",
+    "title": "Villahermosa.Plaza de Armas1.JPG",
+    "author": "Alfonsobouchot",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Villahermosa.Plaza_de_Armas1.JPG"
+  },
+  {
+    "id": "mx-46",
+    "city": "Tuxtla Gutiérrez",
+    "title": "Tuxtla Gutierrez vista de Noche.jpg",
+    "author": "Baquides",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tuxtla_Gutierrez_vista_de_Noche.jpg"
+  },
+  {
+    "id": "mx-47",
+    "city": "Cancún",
+    "title": "Cancun Strand Luftbild (22143397586).jpg",
+    "author": "dronepicr",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cancun_Strand_Luftbild_(22143397586).jpg"
+  },
+  {
+    "id": "mx-48",
+    "city": "Playa del Carmen",
+    "title": "PalmTreesWhiteSandPlayadelCarmen.jpg",
+    "author": "Amber Funderburk Vyn",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:PalmTreesWhiteSandPlayadelCarmen.jpg"
+  },
+  {
+    "id": "mx-49",
+    "city": "Chetumal",
+    "title": "Chetumal mex.jpg",
+    "author": "Yunemus",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chetumal_mex.jpg"
+  },
+  {
+    "id": "mx-50",
+    "city": "Saltillo",
+    "title": "Teatro de la Ciudad Fernando Soler.jpg",
+    "author": "Barbara Hdz",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Teatro_de_la_Ciudad_Fernando_Soler.jpg"
+  }
+]
