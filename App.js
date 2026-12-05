@@ -7,7 +7,7 @@ import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, useRef, useContext } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, AppState, Alert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions, useColorScheme } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet, AppState, Alert as NativeAlert, BackHandler, Modal, Switch, KeyboardAvoidingView, Platform, Linking, Share, Keyboard, useWindowDimensions, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 function Ionicons({name,size=22,color='#D4AF37'}) {
@@ -94,7 +94,7 @@ function AccountInfo({user,say,onSaved}){
 }
 
 function Marketplace() {
-  const { COLORS, styles } = useContext(AppThemeContext);
+  const { COLORS, styles, themeId } = useContext(AppThemeContext);
   const [preferredLanguage, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'||isPremiumLanguage(value)))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
   function changeLanguage(next) {
@@ -821,7 +821,7 @@ image_urls: imageUrls, ...coords
   return (
     <SafeAreaView style={[styles.safe,fullChat&&{backgroundColor:chatAppearance.background}]}>
       <StatusBar style={fullChat&&lightChat?"dark":"light"}/>
-      {!fullChat&&<Header/>}
+      {!fullChat&&<Header/>}{!fullChat&&<CountryArt id={themeId} height={tab==='home'?100:30}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
@@ -1065,6 +1065,7 @@ image_urls: imageUrls, ...coords
           {/* Reserved banner only; no ad requests until a provider is configured. */}
         </ScrollView>
       )}
+      {!fullChat&&<CountryArt id={themeId} height={18}/>}
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
         <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => setTab('favorites')}/>
@@ -1271,12 +1272,12 @@ Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" view
 function AvatarChoices({entries,onChoose,language,compact=false,selected}) {
   const { COLORS, styles } = useContext(AppThemeContext);
   const {width}=useWindowDimensions();
-  const tile=Math.max(40,Math.floor((width-92)/4));
+  const tile=Math.max(40,Math.min(100,Math.floor((width-80)/3)));
   return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
     {entries.map(entry=>{
       const label=entry[language];
       return <TouchableOpacity key={entry.id} accessibilityRole="button" accessibilityLabel={label}
-        onPress={()=>onChoose(entry.id)} accessibilityState={{selected:selected===entry.id}} style={{width:compact?'24%':'48%',alignItems:'center',padding:compact?2:8,marginBottom:12}}>
+        onPress={()=>onChoose(entry.id)} accessibilityState={{selected:selected===entry.id}} style={{width:compact?'32%':'48%',alignItems:'center',padding:compact?2:8,marginBottom:12}}>
         <View style={{borderWidth:2,borderColor:selected===entry.id?COLORS.green:"transparent",borderRadius:10,padding:2}}><AvatarArt preset={entry.id} language={language} size={compact?tile:96} square contain/></View>
         <Text numberOfLines={compact?2:undefined} style={{color:'#fff',textAlign:'center',marginTop:6,fontSize:compact?11:14}}>{label}</Text>
       </TouchableOpacity>;
@@ -1459,25 +1460,28 @@ function ChatPattern({index,preview=false}){
  return <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFillObject,{backgroundColor:p[3],overflow:'hidden',flexDirection:'row',flexWrap:'wrap',alignContent:'flex-start'}]}>{Array.from({length:preview?12:240},(_,i)=><View key={i} style={{width:preview?'33.33%':'20%',height:preview?24:68,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:preview?15:25,opacity:.18,transform:[{rotate:'-18deg'}]}}>{p[0]}</Text></View>)}</View>;
 }
 const DEFAULT_CHAT_LOOK={pattern:25,mode:'auto',size:16,color:'#FFFFFF',square:false,background:'#090909',sent:'#F2C14E',received:'#263442',sentText:'#111111',family:undefined,padding:12,designRevision:2};
+function countryColors(id){return id==='country-us'?{navy:'#FFFFFF',green:'#F3C95D',bg:'#081B3A',white:'#142D55',muted:'#C4D4EB',line:'#9D3447'}:id==='country-mx'?{navy:'#FFFFFF',green:'#F2CE64',bg:'#073A29',white:'#104D37',muted:'#D0E8DA',line:'#B44845'}:null;}
+function CountryArt({id,height=85}){if(!countryColors(id))return null;const us=id==='country-us';const xml=us?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><rect width="360" height="120" fill="#142D55"/><path d="M0 20 Q180 0 360 20 M0 55 Q180 35 360 55 M0 90 Q180 70 360 90" stroke="#BD3448" stroke-width="17" fill="none"/><path d="M0 37 Q180 17 360 37 M0 72 Q180 52 360 72" stroke="#FFF" stroke-width="12" fill="none"/><rect width="130" height="68" fill="#102A55"/><g fill="#FFF"><text x="8" y="24" font-size="18">★ ★ ★ ★</text><text x="8" y="48" font-size="18">★ ★ ★ ★</text></g><path d="M0 120V100H30V84H52V110H80V73H98V99H125V83H145V120Z" fill="#071426"/><path d="M270 120L278 69 267 48 275 42 289 65 296 48 303 48 311 65 323 120Z M267 48L258 20 265 17 275 42Z" fill="#75C8AE"/></svg>':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><rect width="120" height="120" fill="#08764B"/><rect x="120" width="120" height="120" fill="#F7F2DF"/><rect x="240" width="120" height="120" fill="#B52B38"/><path d="M180 24L195 42 220 30 205 57 180 69 155 57 140 30 165 42Z" fill="#9C7134"/><path d="M0 120L35 82H55V70H75V58H95V70H115V82H135L170 120Z" fill="#C5A05A"/><path d="M245 120V70H260V52H270V38H280V52H290V70H305V120Z" fill="#D9B86E"/><path d="M0 110H360" stroke="#E5C65C" stroke-width="4" stroke-dasharray="8 5"/></svg>';return <View pointerEvents="none" style={{height,borderRadius:12,overflow:'hidden',marginVertical:4}}><SvgXml xml={xml} width="100%" height="100%" preserveAspectRatio="xMidYMid slice"/></View>;}
 function ThemeCatalog({say,premium}){
  const {COLORS,styles,themeId,chooseTheme}=useContext(AppThemeContext);
  const [draft,setDraft]=useState(themeId||'');
  const [expanded,setExpanded]=useState(false);
  const [custom,setCustom]=useState(false);
  const flags=['🇺🇸','🇲🇽','◈','🇬🇹','🇸🇻','🇭🇳','🇳🇮','🇨🇷','🇵🇦','🇨🇴','🇻🇪','🇪🇨','🇵🇪','🇧🇴','🇨🇱','🇦🇷','🇧🇷','🇩🇴','🇨🇺','🇵🇷','🇺🇾'];
- const preview=themes.find(t=>t.id===draft)?.colors||DEFAULT_COLORS;
+ const preview=countryColors(draft)||themes.find(t=>t.id===draft)?.colors||DEFAULT_COLORS;
  const pick=(g,n)=>setDraft(g[1]+':'+n);
  return <View style={{gap:12}}>
  <Text style={styles.sectionTitle}>♛ {say('Temas Premium','Premium themes')}</Text>
  {APP_THEME_GROUPS.slice(0,2).map((g,i)=><View key={g[1]} style={{backgroundColor:g[2],borderColor:'#D4AF37',borderWidth:1.5,borderRadius:18,overflow:'hidden',padding:14,gap:8}}>
- <TouchableOpacity accessibilityRole="button" onPress={()=>pick(g,g[5][0])}><Text style={{fontSize:40,color:'#fff'}}>{flags[i]} {i===0?'🗽':'🌵'}</Text><Text style={{color:'#fff',fontSize:21,fontWeight:'800'}}>{say(g[0],g[1])}</Text><Text style={{color:'#fff'}}>{say('Tema especial · colores y cultura','Special theme · colors and culture')}</Text></TouchableOpacity>
- <ScrollView horizontal showsHorizontalScrollIndicator={false}>{g[5].map(n=><TouchableOpacity key={n} onPress={()=>pick(g,n)} style={{padding:8,marginRight:6,borderRadius:10,borderWidth:1,borderColor:draft===g[1]+':'+n?'#FFD65A':'#FFFFFF66'}}><Text style={{color:'#fff',fontSize:12}}>{say(...n.split('|'))}</Text></TouchableOpacity>)}</ScrollView></View>)}
+ <TouchableOpacity accessibilityRole="button" onPress={()=>setDraft(i===0?'country-us':'country-mx')}><CountryArt id={i===0?'country-us':'country-mx'} height={110}/><Text style={{fontSize:40,color:'#fff'}}>{flags[i]} {i===0?'🗽':'🌵'}</Text><Text style={{color:'#fff',fontSize:21,fontWeight:'800'}}>{say(g[0],g[1])}</Text><Text style={{color:'#fff'}}>{say('Tema especial · colores y cultura','Special theme · colors and culture')}</Text></TouchableOpacity>
+</View>)}
  <TouchableOpacity onPress={()=>setExpanded(v=>!v)} style={{padding:12,borderWidth:1,borderColor:COLORS.line,borderRadius:12}}><Text style={styles.bodyText}>{say('Otros países','Other countries')} {expanded?'−':'+'}</Text></TouchableOpacity>
  {expanded&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{APP_THEME_GROUPS.slice(3).map((g,i)=><TouchableOpacity key={g[1]} accessibilityLabel={say(g[0],g[1])} onPress={()=>pick(g,g[5][0])} style={{width:'22%',padding:8,alignItems:'center',borderWidth:1,borderRadius:10,borderColor:draft===g[1]+':'+g[5][0]?COLORS.green:COLORS.line}}><Text style={{fontSize:28}}>{flags[i+3]}</Text></TouchableOpacity>)}</View>}
  <TouchableOpacity onPress={()=>setDraft('')}><Text style={styles.bodyText}>◈ {say('Tema original negro y dorado','Original black and gold theme')}</Text></TouchableOpacity>
- <Text style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text>
+ <Text style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text><CountryArt id={draft} height={130}/>
  <View style={{backgroundColor:preview.bg,borderColor:preview.green,borderWidth:2,borderRadius:18,padding:14,gap:10}}><Text style={{color:preview.navy,fontSize:22,fontWeight:'900'}}>Mercado<Text style={{color:preview.green}}>USA</Text></Text><View style={{backgroundColor:preview.white,padding:10,borderRadius:10}}><Text style={{color:preview.muted}}>⌕ {say('Buscar productos','Search products')}</Text></View><Text style={{color:preview.green,fontSize:22}}>⌂     ♡     ☏     ♙</Text><View style={{backgroundColor:preview.white,padding:14,borderRadius:12}}><Text style={{color:preview.navy}}>{say('Ejemplo de publicación','Sample listing')}</Text><Text style={{color:preview.green,fontWeight:'800'}}>$120</Text></View></View>
- <TouchableOpacity disabled={!premium&&!!draft} onPress={()=>chooseTheme(draft||'')} style={[styles.primaryButton,{opacity:!premium&&draft?.length?0.5:1}]}><Text style={styles.primaryText}>{!premium&&draft?say('Desbloquear con Premium','Unlock with Premium'):say('Aplicar tema','Apply theme')}</Text></TouchableOpacity>
+ <TouchableOpacity disabled={!premium&&!!draft} onPress={()=>chooseTheme(draft||'')} style={[styles.primaryButton,{opacity:!premium&&draft?.length?0.5:1}]}><Text style={styles.primaryText}>{!premium&&draft?say('Desbloquear con Premium','Unlock with Premium'):say('Aplicar cambios','Apply changes')}</Text></TouchableOpacity>
+ <TouchableOpacity onPress={()=>{setDraft('');chooseTheme('');}} style={{padding:15,borderWidth:1,borderColor:COLORS.green,borderRadius:16}}><Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Dejar aplicación original','Restore original app')}</Text></TouchableOpacity>
  </View>;
 }
 function PremiumSettings({say,saved,onSave,benefits,checkout,busy}){
@@ -1623,14 +1627,18 @@ const createStyles = COLORS => StyleSheet.create({
   modalSafe:{flex:1,backgroundColor:COLORS.bg},detailImage:{width:'100%',height:280,backgroundColor:'#181818'},detailContent:{padding:20},closeButton:{position:'absolute',right:18,top:-265,width:38,height:38,borderRadius:19,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},detailPrice:{fontSize:27,fontWeight:'900',color:COLORS.navy},detailTitle:{fontSize:20,fontWeight:'800',color:COLORS.navy,marginTop:4},meetup:{flexDirection:'row',gap:12,alignItems:'center',padding:14,backgroundColor:'#28251A',borderRadius:13,marginVertical:18},meetTitle:{fontWeight:'800',color:COLORS.navy},muted:{fontSize:12,color:COLORS.muted,marginTop:4},primaryButton:{backgroundColor:COLORS.green,borderRadius:12,padding:15,alignItems:'center',marginTop:18},primaryText:{color:'#121212',fontWeight:'900',fontSize:14},reportButton:{padding:14,alignItems:'center'},reportText:{color:'#B42318',fontWeight:'700'},bodyText:{fontSize:13,color:COLORS.navy,lineHeight:20,marginTop:8},formPage:{padding:20,paddingBottom:40},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:22},fieldLabel:{fontSize:12,fontWeight:'800',color:COLORS.navy,marginBottom:7},fieldInput:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:11,paddingHorizontal:12,paddingVertical:12,fontSize:14,color:COLORS.navy},formCategories:{flexDirection:'row',flexWrap:'wrap',marginTop:4},smallNote:{fontSize:10,color:COLORS.muted,lineHeight:15,marginTop:13},profileBox:{backgroundColor:COLORS.white,borderRadius:16,padding:22,alignItems:'center',marginVertical:14,borderWidth:1,borderColor:COLORS.line},bigAvatar:{width:65,height:65,borderRadius:33,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},profileName:{fontSize:16,fontWeight:'900',color:COLORS.navy,marginTop:10},overlay:{flex:1,backgroundColor:'rgba(15,23,42,.48)',justifyContent:'center',padding:18},authCard:{backgroundColor:COLORS.white,borderRadius:20,padding:20},closeAuth:{alignSelf:'flex-end'},secondaryButton:{padding:14,alignItems:'center',marginTop:8},secondaryText:{fontWeight:'800',color:COLORS.navy}
 });
 
+let showAppAlert=null;
+const Alert={alert:(title,message,buttons,options)=>showAppAlert?showAppAlert({title,message,buttons,options}):NativeAlert.alert(title,message,buttons,options)};
 function ThemeProvider({children}) {
+  const [dialog,setDialog]=useState(null);
+  useEffect(()=>{showAppAlert=setDialog;return()=>{showAppAlert=null;};},[]);
   const [themeId, setThemeId] = useState(null);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('mercadousa.theme').then(id => { if (active) setThemeId(current => current ?? id); }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const colors = themes.find(theme => theme.id === themeId)?.colors || DEFAULT_COLORS;
+  const colors = countryColors(themeId)||themes.find(theme => theme.id === themeId)?.colors || DEFAULT_COLORS;
   const context = useMemo(() => ({
     themeId,
     COLORS: colors,
@@ -1640,7 +1648,7 @@ function ThemeProvider({children}) {
       AsyncStorage.setItem('mercadousa.theme', id).catch(() => {});
     },
   }), [colors, themeId]);
-  return <AppThemeContext.Provider value={context}>{children}</AppThemeContext.Provider>;
+  return <AppThemeContext.Provider value={context}>{children}<Modal visible={!!dialog} transparent animationType="fade" onRequestClose={()=>{if(dialog?.options?.cancelable){setDialog(null);dialog.options.onDismiss?.();}}}><View style={{flex:1,backgroundColor:'#000B',justifyContent:'center',padding:24}}><View accessibilityViewIsModal style={{backgroundColor:colors.white,borderColor:colors.green,borderWidth:2,borderRadius:24,padding:22,gap:12}}><Text style={{color:colors.green,fontSize:24,fontWeight:'800'}}>◇ {dialog?.title}</Text>{!!dialog?.message&&<ScrollView style={{maxHeight:260}}><Text style={{color:colors.navy,fontSize:16}}>{dialog.message}</Text></ScrollView>}{(dialog?.buttons?.length?dialog.buttons:[{text:'OK'}]).map((b,i)=><TouchableOpacity key={i} onPress={()=>{setDialog(null);b.onPress?.();}} style={{padding:14,borderRadius:16,borderWidth:1,borderColor:colors.green,backgroundColor:b.style==='cancel'?colors.bg:colors.white}}><Text style={{color:b.style==='destructive'?'#FF7777':colors.navy,textAlign:'center',fontWeight:'700'}}>{b.text}</Text></TouchableOpacity>)}</View></View></Modal></AppThemeContext.Provider>;
 }
 
 function MarketplaceOrders({user,say}) {
