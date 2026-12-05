@@ -131,7 +131,7 @@ function Marketplace() {
   const systemScheme=useColorScheme();
   const chatMode=chatLook.mode||'custom';
   const lightChat=chatMode==='light'||(chatMode==='auto'&&systemScheme==='light');
-  const chatAppearance=chatMode==='custom'?chatLook:{...DEFAULT_CHAT_LOOK,mode:chatMode,...(lightChat?{pattern:null,background:'#F7F7F8',received:'#E5E7EB',color:'#202020'}:{})};
+  const baseChatAppearance=chatMode==='custom'?chatLook:{...DEFAULT_CHAT_LOOK,mode:chatMode,...(lightChat?{pattern:null,background:'#F7F7F8',received:'#E5E7EB',color:'#202020'}:{})};
   const chatInk=lightChat?'#202020':'#FFFFFF';
   const chatMuted=lightChat?'#626262':'#AAAAAA';
   const [salesEmojiOpen,setSalesEmojiOpen]=useState(false);
@@ -424,6 +424,7 @@ const [newPassword, setNewPassword] = useState('');
   const [avatarOpen,setAvatarOpen]=useState(false);
   const [avatarPreview,setAvatarPreview]=useState(false);
   const avatarWindow=useWindowDimensions();
+  const chatAppearance=countryColors(themeId)?{...baseChatAppearance,background:COLORS.bg,received:COLORS.white,sent:COLORS.green,color:COLORS.navy,sentText:'#111111'}:baseChatAppearance;
   const [avatarGroup,setAvatarGroup]=useState('religious');
   const avatarSaving=useRef(false);
   const chatScroll=useRef(null);
@@ -821,7 +822,7 @@ image_urls: imageUrls, ...coords
   return (
     <SafeAreaView style={[styles.safe,fullChat&&{backgroundColor:chatAppearance.background}]}>
       <StatusBar style={fullChat&&lightChat?"dark":"light"}/>
-      {!fullChat&&<Header/>}{!fullChat&&<CountryArt id={themeId} height={tab==='home'?100:30}/>}
+      {!fullChat&&<Header/>}{!fullChat&&<CountryArt id={themeId} height={tab==='home'?110:tab==='profile'?100:44} section={tab}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
@@ -832,7 +833,7 @@ image_urls: imageUrls, ...coords
     <View style={{flex:1}}><Text numberOfLines={1} style={{color:chatInk,fontSize:17,fontWeight:'700'}}>{chatPeer?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text><Text style={{color:chatMuted,fontSize:12}}>{say('Ver perfil','View profile')}</Text></View>
   </TouchableOpacity>}<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Opciones de conversación','Conversation options')} onPress={()=>Alert.alert(say('Conversación','Conversation'),'', [{text:say('Ver perfil','View profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Valorar perfil','Review profile'),onPress:()=>chatPeerId&&setSellerId(chatPeerId)},{text:say('Cerrar','Close'),style:'cancel'}])} style={{padding:10}}><Text style={{color:chatInk,fontSize:25,fontWeight:'700'}}>⋯</Text></TouchableOpacity></View>
   {thread.listing && !chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
-  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}><ChatPattern index={chatAppearance.pattern}/><ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const date=m.created_at?new Date(m.created_at).toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:10,backgroundColor:'#252525',paddingHorizontal:12,paddingVertical:5,borderRadius:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32}/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,borderWidth:1,borderColor:own?'#B68A35':'#536171',backgroundColor:own?chatAppearance.sent:chatAppearance.received}}>{m.media_path ? <ChatMedia message={m} say={say} color={own?chatAppearance.sentText:chatAppearance.color}/> : <Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>}{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32}/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
+  <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}>{countryColors(themeId)?<View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0.32,justifyContent:'space-between'}}><CountryArt id={themeId} section="chat" height={180}/><CountryArt id={themeId} section="profile" height={150}/></View>:<ChatPattern index={chatAppearance.pattern}/>}<ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:12,flexGrow:1,justifyContent:'flex-end'}} onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})}>{messages.map((m,index)=>{const own=m.sender_id===user.id;const date=m.created_at?new Date(m.created_at).toLocaleDateString(language,{month:'short',day:'numeric',year:'numeric'}):'';const prev=messages[index-1]?.created_at;const newDay=date&&(!prev||new Date(prev).toDateString()!==new Date(m.created_at).toDateString());return <React.Fragment key={m.id}>{newDay&&<Text style={{alignSelf:'center',color:chatMuted,fontSize:11,fontWeight:'600',marginVertical:10,backgroundColor:'#252525',paddingHorizontal:12,paddingVertical:5,borderRadius:12}}>{date}</Text>}<View style={{flexDirection:'row',alignItems:'flex-end',alignSelf:own?'flex-end':'flex-start',maxWidth:'88%',gap:7,marginVertical:5}}>{!own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver perfil','View profile')} onPress={()=>chatPeerId&&setSellerId(chatPeerId)}><AvatarArt language={language} user={{user_metadata:chatPeer||{}}} size={32}/></TouchableOpacity>}<View style={{flexShrink:1,padding:chatAppearance.padding,borderRadius:chatAppearance.square?4:18,borderWidth:1,borderColor:own?'#B68A35':'#536171',backgroundColor:own?chatAppearance.sent:chatAppearance.received}}>{m.media_path ? <ChatMedia message={m} say={say} color={own?chatAppearance.sentText:chatAppearance.color}/> : <Text style={{fontSize:chatAppearance.size,lineHeight:chatAppearance.size+7,fontFamily:chatAppearance.family,fontWeight:chatAppearance.weight,fontStyle:chatAppearance.fontStyle,color:own?chatAppearance.sentText:chatAppearance.color}}>{m.body}</Text>}{m.created_at&&<Text style={{fontSize:11,marginTop:5,textAlign:'right',color:own?chatAppearance.sentText:chatAppearance.color,opacity:.8}}>{new Date(m.created_at).toLocaleTimeString(language,{hour:'numeric',minute:'2-digit'})}</Text>}</View>{own&&<TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ver mi perfil','View my profile')} onPress={()=>setSellerId(user.id)}><AvatarArt user={user} size={32}/></TouchableOpacity>}</View></React.Fragment>})}</ScrollView></View>
   <ChatMediaTools key={thread.id+':'+user.id} say={say} accent={'#E7BA52'} disabled={busy} send={async (uri,kind,encoded)=>{
     await sendChatMedia(thread.id,user.id,uri,kind,encoded);
     if(currentThreadId.current===thread.id&&currentUserId.current===user.id) await refreshMessages();
@@ -869,7 +870,7 @@ image_urls: imageUrls, ...coords
                     {[
                       ['religious',say('Religiosas','Religious')],
                       ['prayers',say('Oraciones','Prayers')],
-                      ['landscape',say('Paisajes','Landscapes')],
+                      ['landscape',say('Playas y paisajes','Beaches & scenery')],
                     ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
                       accessibilityState={{selected:avatarGroup===group}} onPress={()=>setAvatarGroup(group)}
                       style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:avatarGroup===group?COLORS.green:'#333'}}>
@@ -884,7 +885,7 @@ image_urls: imageUrls, ...coords
                       <AvatarChoices entries={versePresets} onChoose={choosePreset} language={language}/>
                     </>}
                     {avatarGroup==='landscape' && <>
-                      <AvatarChoices entries={landscapePresets} onChoose={choosePreset} language={language}/>
+                      <AvatarChoices entries={landscapePresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
                       <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}>
                         <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
                       </TouchableOpacity>
@@ -1461,7 +1462,18 @@ function ChatPattern({index,preview=false}){
 }
 const DEFAULT_CHAT_LOOK={pattern:25,mode:'auto',size:16,color:'#FFFFFF',square:false,background:'#090909',sent:'#F2C14E',received:'#263442',sentText:'#111111',family:undefined,padding:12,designRevision:2};
 function countryColors(id){return id==='country-us'?{navy:'#FFFFFF',green:'#F3C95D',bg:'#081B3A',white:'#142D55',muted:'#C4D4EB',line:'#9D3447'}:id==='country-mx'?{navy:'#FFFFFF',green:'#F2CE64',bg:'#073A29',white:'#104D37',muted:'#D0E8DA',line:'#B44845'}:null;}
-function CountryArt({id,height=85}){if(!countryColors(id))return null;const us=id==='country-us';const xml=us?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><rect width="360" height="120" fill="#142D55"/><path d="M0 20 Q180 0 360 20 M0 55 Q180 35 360 55 M0 90 Q180 70 360 90" stroke="#BD3448" stroke-width="17" fill="none"/><path d="M0 37 Q180 17 360 37 M0 72 Q180 52 360 72" stroke="#FFF" stroke-width="12" fill="none"/><rect width="130" height="68" fill="#102A55"/><g fill="#FFF"><text x="8" y="24" font-size="18">★ ★ ★ ★</text><text x="8" y="48" font-size="18">★ ★ ★ ★</text></g><path d="M0 120V100H30V84H52V110H80V73H98V99H125V83H145V120Z" fill="#071426"/><path d="M270 120L278 69 267 48 275 42 289 65 296 48 303 48 311 65 323 120Z M267 48L258 20 265 17 275 42Z" fill="#75C8AE"/></svg>':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><rect width="120" height="120" fill="#08764B"/><rect x="120" width="120" height="120" fill="#F7F2DF"/><rect x="240" width="120" height="120" fill="#B52B38"/><path d="M180 24L195 42 220 30 205 57 180 69 155 57 140 30 165 42Z" fill="#9C7134"/><path d="M0 120L35 82H55V70H75V58H95V70H115V82H135L170 120Z" fill="#C5A05A"/><path d="M245 120V70H260V52H270V38H280V52H290V70H305V120Z" fill="#D9B86E"/><path d="M0 110H360" stroke="#E5C65C" stroke-width="4" stroke-dasharray="8 5"/></svg>';return <View pointerEvents="none" style={{height,borderRadius:12,overflow:'hidden',marginVertical:4}}><SvgXml xml={xml} width="100%" height="100%" preserveAspectRatio="xMidYMid slice"/></View>;}
+function CountryArt({id,height=85,section='home'}){
+ if(!countryColors(id))return null;
+ const mx=id==='country-mx';
+ const sky='<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#102c58"/><stop offset="1" stop-color="#f6a85b"/></linearGradient><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#0ab8b6"/><stop offset="1" stop-color="#07577c"/></linearGradient></defs><rect width="360" height="150" fill="url(#sky)"/><circle cx="285" cy="40" r="24" fill="#ffd58a"/>';
+ const pyramid='<path d="M0 150L35 104H53V91H70V78H88V65H105V51H125V65H142V78H160V91H177V104H195L230 150Z" fill="#c6a26a" stroke="#79592f"/><path d="M100 150L112 65H119L137 150Z" fill="#e8c88a"/>';
+ const city=Array.from({length:18},(_,i)=>{const h=30+(i*37)%83;return '<rect x="'+(i*21)+'" y="'+(150-h)+'" width="17" height="'+h+'" fill="'+(i%2?'#183957':'#10223d')+'"/>'+Array.from({length:Math.floor(h/12)},(_,j)=>'<rect x="'+(i*21+5)+'" y="'+(155-h+j*12)+'" width="5" height="5" fill="#f9cf79"/>').join('')}).join('');
+ const flowers=Array.from({length:12},(_,i)=>'<g transform="translate('+(15+i*30)+' 135)"><circle r="12" fill="'+['#e84458','#ffb72f','#ec6bba'][i%3]+'"/><circle r="5" fill="#ffe47c"/><path d="M-12 10l-9 -7 3 12M12 10l9 -7 -3 12" fill="#45a85e"/></g>').join('');
+ const coast='<path d="M0 95Q120 75 360 95V150H0Z" fill="url(#sea)"/><path d="M0 127Q180 96 360 125V150H0Z" fill="#f7d69a"/><path d="M250 125Q255 65 280 39" stroke="#72502c" stroke-width="7" fill="none"/><path d="M280 39Q240 10 220 45Q260 25 280 39Q300 4 340 28Q300 25 280 39Q320 40 335 68Q300 48 280 39" fill="#16834b"/>';
+ const church='<path d="M105 150V76H130V53H145V76H160V150M180 150V65H196V38H210V65H230V150M160 150V98H180V150" fill="#d8a05a" stroke="#8c522f" stroke-width="2"/><path d="M196 38V25M190 31H202M137 53V41M131 47H143" stroke="#f9dc91" stroke-width="3"/>';
+ const xml='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 150">'+sky+(mx?(section==='chat'?church:section==='profile'?coast:pyramid+ '<path d="M230 100Q300 80 360 100V150H230Z" fill="url(#sea)"/>')+flowers:city+'<path d="M0 140Q180 120 360 140" stroke="#c43b50" stroke-width="10" fill="none"/><path d="M0 149Q180 129 360 149" stroke="#fff" stroke-width="6" fill="none"/>')+'</svg>';
+ return <View pointerEvents="none" style={{height,borderRadius:12,overflow:'hidden',marginVertical:4}}>{mx&&section==='profile'?<Image source={landscapes.find(p=>p.id==='cancun').image} style={{width:'100%',height:'100%'}} resizeMode="cover"/>:<SvgXml xml={xml} width="100%" height="100%" preserveAspectRatio="xMidYMid slice"/>}</View>;
+}
 function ThemeCatalog({say,premium}){
  const {COLORS,styles,themeId,chooseTheme}=useContext(AppThemeContext);
  const [draft,setDraft]=useState(themeId||'');
@@ -1472,7 +1484,7 @@ function ThemeCatalog({say,premium}){
  const pick=(g,n)=>setDraft(g[1]+':'+n);
  return <View style={{gap:12}}>
  <Text style={styles.sectionTitle}>♛ {say('Temas Premium','Premium themes')}</Text>
- {APP_THEME_GROUPS.slice(0,2).map((g,i)=><View key={g[1]} style={{backgroundColor:g[2],borderColor:'#D4AF37',borderWidth:1.5,borderRadius:18,overflow:'hidden',padding:14,gap:8}}>
+ {APP_THEME_GROUPS.slice(0,2).map((g,i)=><View key={g[1]} style={{backgroundColor:g[2],borderColor:draft===(i===0?'country-us':'country-mx')?'#FFD65A':'#777',borderWidth:2,borderRadius:18,overflow:'hidden',padding:14,gap:8}}>
  <TouchableOpacity accessibilityRole="button" onPress={()=>setDraft(i===0?'country-us':'country-mx')}><CountryArt id={i===0?'country-us':'country-mx'} height={110}/><Text style={{fontSize:40,color:'#fff'}}>{flags[i]} {i===0?'🗽':'🌵'}</Text><Text style={{color:'#fff',fontSize:21,fontWeight:'800'}}>{say(g[0],g[1])}</Text><Text style={{color:'#fff'}}>{say('Tema especial · colores y cultura','Special theme · colors and culture')}</Text></TouchableOpacity>
 </View>)}
  <TouchableOpacity onPress={()=>setExpanded(v=>!v)} style={{padding:12,borderWidth:1,borderColor:COLORS.line,borderRadius:12}}><Text style={styles.bodyText}>{say('Otros países','Other countries')} {expanded?'−':'+'}</Text></TouchableOpacity>
@@ -1481,7 +1493,7 @@ function ThemeCatalog({say,premium}){
  <Text style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text><CountryArt id={draft} height={130}/>
  <View style={{backgroundColor:preview.bg,borderColor:preview.green,borderWidth:2,borderRadius:18,padding:14,gap:10}}><Text style={{color:preview.navy,fontSize:22,fontWeight:'900'}}>Mercado<Text style={{color:preview.green}}>USA</Text></Text><View style={{backgroundColor:preview.white,padding:10,borderRadius:10}}><Text style={{color:preview.muted}}>⌕ {say('Buscar productos','Search products')}</Text></View><Text style={{color:preview.green,fontSize:22}}>⌂     ♡     ☏     ♙</Text><View style={{backgroundColor:preview.white,padding:14,borderRadius:12}}><Text style={{color:preview.navy}}>{say('Ejemplo de publicación','Sample listing')}</Text><Text style={{color:preview.green,fontWeight:'800'}}>$120</Text></View></View>
  <TouchableOpacity disabled={!premium&&!!draft} onPress={()=>chooseTheme(draft||'')} style={[styles.primaryButton,{opacity:!premium&&draft?.length?0.5:1}]}><Text style={styles.primaryText}>{!premium&&draft?say('Desbloquear con Premium','Unlock with Premium'):say('Aplicar cambios','Apply changes')}</Text></TouchableOpacity>
- <TouchableOpacity onPress={()=>{setDraft('');chooseTheme('');}} style={{padding:15,borderWidth:1,borderColor:COLORS.green,borderRadius:16}}><Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Dejar aplicación original','Restore original app')}</Text></TouchableOpacity>
+ <TouchableOpacity onPress={()=>{setDraft('');chooseTheme('');}} style={{padding:15,borderWidth:1,borderColor:COLORS.green,borderRadius:16}}><Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Restaurar tema original','Restore original theme')}</Text></TouchableOpacity>
  </View>;
 }
 function PremiumSettings({say,saved,onSave,benefits,checkout,busy}){
