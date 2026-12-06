@@ -36,9 +36,9 @@ export function MexicoPhotoBanner({photo, colors, say, height = 65}) {
   if (!photo) return null;
   return (
     <View style={[ui.banner, {height, backgroundColor: colors.white}]}>
-      <Image source={photo.image} accessibilityLabel={photo.city} style={ui.bannerImage} resizeMode="cover"/>
-      <Pressable accessibilityRole="link" accessibilityLabel={say('Créditos de la fotografía', 'Photo credits') + ' · ' + photo.city} onPress={() => openLink(photo.source)} style={ui.bannerCredit}>
-        <Text style={ui.bannerText} numberOfLines={1}>{photo.city} · {photo.author} · {photo.license}</Text>
+      <Image source={photo.image} accessibilityLabel={photo.place} style={ui.bannerImage} resizeMode="cover"/>
+      <Pressable accessibilityRole="link" accessibilityLabel={say('Créditos de la fotografía', 'Photo credits') + ' · ' + photo.place} onPress={() => openLink(photo.source)} style={ui.bannerCredit}>
+        <Text style={ui.bannerText} numberOfLines={1}>{photo.place} · {photo.author} · {photo.license}</Text>
       </Pressable>
     </View>
   );
@@ -125,18 +125,18 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
                   </Pressable>
                 </View>
                 {!valid && <Text style={muted}>{say('Introduce seis dígitos hexadecimales. Ejemplo #14543D', 'Enter six hexadecimal digits, such as #14543D.')}</Text>}
-                <Text accessibilityRole="header" style={[ui.subtitle, ink]}>{say('50 fotografías', '50 photographs')}</Text>
+                <Text accessibilityRole="header" style={[ui.subtitle, ink]}>{say('50 paisajes de México', '50 landscapes of Mexico')}</Text>
               </View>
             }
             renderItem={({item}) => {
               const selected = current?.id === item.id;
               return (
                 <View style={[ui.card, surface, selected && selectedBorder]}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={item.city} accessibilityState={{selected}} onPress={() => select(item)}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={item.place} accessibilityState={{selected}} onPress={() => select(item)}>
                     <Image source={item.image} style={ui.thumbnail} resizeMode="cover"/>
-                    <Text numberOfLines={1} style={[ui.city, ink]}>{item.city}{selected ? draft.mode === 'pinned' ? ' ★' : ' ✓' : ''}</Text>
+                    <Text numberOfLines={1} style={[ui.place, ink]}>{item.place}{selected ? draft.mode === 'pinned' ? ' ★' : ' ✓' : ''}</Text>
                   </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={say('Créditos', 'Credits') + ' · ' + item.city} onPress={() => setCredits(item)} style={ui.credit}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={say('Créditos', 'Credits') + ' · ' + item.place} onPress={() => setCredits(item)} style={ui.credit}>
                     <Text numberOfLines={1} style={muted}>{item.author} · {item.license}</Text>
                   </Pressable>
                 </View>
@@ -153,9 +153,11 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
             <Modal visible transparent animationType="fade" onRequestClose={() => setCredits(null)}>
               <View style={ui.overlay}>
                 <View accessibilityViewIsModal style={[ui.creditPanel, surface]}>
-                  <Text accessibilityRole="header" style={[ui.heading, ink]}>{credits.city}</Text>
+                  <Text accessibilityRole="header" style={[ui.heading, ink]}>{credits.place}</Text>
                   <Text style={ink}>{credits.title} · {credits.author}</Text>
-                  <Text style={muted}>{say('Imagen redimensionada. La vista previa puede recortarse.', 'Image resized. The preview may be cropped.')}</Text>
+                  <Text style={muted}>{credits.cropped
+                    ? say('Imagen recortada y redimensionada.', 'Image cropped and resized.')
+                    : say('Imagen redimensionada. La vista previa puede recortarse.', 'Image resized. The preview may be cropped.')}</Text>
                   <Pressable accessibilityRole="link" style={ui.link} onPress={() => openLink(credits.source)}><Text style={[ui.bold, ink]}>{say('Ver fotografía original', 'View original photograph')}</Text></Pressable>
                   <Pressable accessibilityRole="link" style={ui.link} onPress={() => openLink(credits.licenseUrl)}><Text style={[ui.bold, ink]}>{credits.license}</Text></Pressable>
                   <Pressable accessibilityRole="button" style={ui.link} onPress={() => setCredits(null)}><Text style={[ui.bold, ink]}>{say('Cerrar créditos', 'Close credits')}</Text></Pressable>
@@ -191,7 +193,7 @@ const ui = StyleSheet.create({
   bannerText: {color: '#FFF', fontSize: 11},
   card: {flex: 1, overflow: 'hidden', borderRadius: 12, borderWidth: 2},
   thumbnail: {width: '100%', height: 88},
-  city: {paddingHorizontal: 8, paddingTop: 6, fontWeight: '800'},
+  place: {paddingHorizontal: 8, paddingTop: 6, fontWeight: '800'},
   credit: {paddingHorizontal: 8, paddingVertical: 6, minHeight: 32},
   footer: {borderTopWidth: 1, padding: 12, gap: 6},
   apply: {minHeight: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12},

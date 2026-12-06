@@ -54,11 +54,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 20', () => {
+test('Android keeps the existing package ID and advances to versionCode 21', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.7');
+  assert.equal(expo.version, '1.3.8');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 20);
+  assert.equal(expo.android.versionCode, 21);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -175,7 +175,7 @@ test('Mexico Premium includes 50 unique licensed photographs and offline assets'
   const assets = new URL('../assets/mexico/', import.meta.url);
   const registry = readFileSync(new URL('../src/data/mexicoPhotos.js', import.meta.url), 'utf8');
   assert.equal(photos.length, 50);
-  for (const field of ['id', 'source', 'city']) {
+  for (const field of ['id', 'source', 'place']) {
     assert.equal(new Set(photos.map(photo => photo[field])).size, 50);
   }
   assert.deepEqual(readdirSync(assets).sort(), photos.map(({id}) => id + '.jpg').sort());
@@ -186,7 +186,27 @@ test('Mexico Premium includes 50 unique licensed photographs and offline assets'
     assert.ok(photo.author.trim() && photo.title.trim());
     const file = photo.id + '.jpg';
     assert.ok(registry.includes('/mexico/' + file));
-    assert.equal(readFileSync(new URL(file, assets)).readUInt16BE(), 0xffd8);
+    const image = readFileSync(new URL(file, assets));
+    assert.equal(image.readUInt16BE(), 0xffd8);
+    assert.ok(image.length <= 220 * 1024);
+  }
+});
+
+test('each category has an optimized offline photograph with attribution', () => {
+  const photos = JSON.parse(readFileSync(new URL('../src/data/categoryPhotoCredits.json', import.meta.url)));
+  const assets = new URL('../assets/categories/', import.meta.url);
+  const registry = readFileSync(new URL('../src/data/categoryPhotos.js', import.meta.url), 'utf8');
+  assert.deepEqual(photos.map(photo => photo.category), listingCategories);
+  assert.equal(new Set(photos.map(photo => photo.source)).size, listingCategories.length);
+  assert.deepEqual(readdirSync(assets).sort(), photos.map(photo => photo.file).sort());
+  for (const photo of photos) {
+    assert.ok(registry.includes(`'${photo.category}': require('../../assets/categories/${photo.file}')`));
+    assert.match(photo.source, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+    assert.match(photo.licenseUrl, /^https:\/\/creativecommons\.org\//);
+    assert.ok(photo.author.trim() && photo.title.trim() && photo.license.trim());
+    const image = readFileSync(new URL(photo.file, assets));
+    assert.equal(image.readUInt16BE(), 0xffd8);
+    assert.ok(image.length <= 24 * 1024);
   }
 });
 

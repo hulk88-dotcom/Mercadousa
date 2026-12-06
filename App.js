@@ -28,6 +28,8 @@ import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
 import { landscapes } from './src/data/landscapes';
 import { categoryLabel, listingCategories } from './src/data/categories.mjs';
+import { categoryPhotos } from './src/data/categoryPhotos';
+import categoryPhotoCredits from './src/data/categoryPhotoCredits.json';
 import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/data/featured.mjs';
 import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
 import { religiousImages } from './src/data/religiousImages';
@@ -187,6 +189,7 @@ function Marketplace() {
   const [mapTrackWidth,setMapTrackWidth]=useState(1);
   const openMapEditor=()=>{setMapZipDraft(origin?.zip||zip);setMapOriginDraft(origin);setMapRadiusDraft(String(radius));setMapSuggested(false);setExpandedMap(true);};
   const [allCategories,setAllCategories]=useState(false);
+  const [showCategoryCredits, setShowCategoryCredits] = useState(false);
   const [favorites, setFavorites] = useState([]);
   const [listings, setListings] = useState(seedListings);
   const [selected, setSelected] = useState(null);
@@ -295,6 +298,28 @@ function Marketplace() {
   }
   const [busy,setBusy]=useState(false);
   const categoryName=category=>localize(language,categoryLabel(category,language));
+
+  function renderCategoryFilter(id) {
+    const selected = category === id;
+    const photo = categoryPhotos[id];
+    return (
+      <TouchableOpacity
+        key={id}
+        accessibilityRole="button"
+        accessibilityState={{selected}}
+        onPress={() => setCategory(id)}
+        style={[styles.categoryPill, styles.categoryFilter, allCategories ? styles.categoryGridItem : styles.categoryStripItem, selected && styles.categoryActive]}
+      >
+        {photo ? (
+          <Image source={photo} accessible={false} style={[styles.categoryPhoto, allCategories && styles.categoryGridPhoto]}/>
+        ) : (
+          <Text accessible={false} style={[styles.categoryGlyph, allCategories && styles.categoryGridGlyph, selected && {color:'#121212'}]}>{id === 'All' ? '▦' : '□'}</Text>
+        )}
+        <Text style={[styles.categoryText, styles.categoryFilterText, selected && styles.categoryTextActive]}>{categoryName(id)}</Text>
+      </TouchableOpacity>
+    );
+  }
+
   const say=(es,en)=>language==='es'?es:localize(language,en);
   async function locate(code){
     if(!/^\d{5}$/.test(code)) throw new Error(say('Código postal inválido','Invalid ZIP code'));
@@ -1032,7 +1057,7 @@ image_urls: imageUrls, ...coords
                     {visibleAvatarGroup==='mexico' && <>
                       <AvatarChoices entries={mexicoAvatarPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
                       {mexicoPhotos.map(photo=><TouchableOpacity key={photo.id} accessibilityRole="link" onPress={()=>Linking.openURL(photo.source).catch(()=>Alert.alert(t.error))} style={{paddingVertical:8}}>
-                        <Text style={styles.muted}>{photo.city} · {photo.author} · {photo.license}</Text>
+                        <Text style={styles.muted}>{photo.place} · {photo.author} · {photo.license}</Text>
                       </TouchableOpacity>)}
                     </>}
                     {visibleAvatarGroup==='landscape' && <>
@@ -1210,6 +1235,31 @@ image_urls: imageUrls, ...coords
           </Modal>
           <Text style={styles.sectionTitle}>{t.about}</Text>
           <Text style={styles.bodyText}>{t.aboutText}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{expanded:showCategoryCredits}}
+            onPress={() => setShowCategoryCredits(value => !value)}
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryText}>{say('Créditos de las fotos de categorías','Category photo credits')}</Text>
+          </TouchableOpacity>
+          {showCategoryCredits && (
+            <View style={styles.categoryCredits}>
+              <Text style={styles.muted}>{say('Fotos recortadas y redimensionadas.','Photos cropped and resized.')}</Text>
+              {categoryPhotoCredits.map(photo => (
+                <View key={photo.category} style={styles.categoryCredit}>
+                  <Text style={styles.bodyText}>{categoryName(photo.category)}</Text>
+                  <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL(photo.source).catch(() => Alert.alert(t.error))}>
+                    <Text style={styles.secondaryText}>{photo.title} · {photo.author}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL(photo.licenseUrl).catch(() => Alert.alert(t.error))}>
+                    <Text style={styles.secondaryText}>{photo.license}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
           <Text style={styles.smallNote}>{t.demoFootnote}</Text>
         </ScrollView>
       ) : (
@@ -1228,10 +1278,15 @@ image_urls: imageUrls, ...coords
               <TouchableOpacity style={[styles.categoryPill,{flex:1,alignItems:'center',padding:10}]} onPress={()=>setAllCategories(v=>!v)}><Text style={styles.categoryText}>{allCategories?say('Ocultar categorías','Hide categories'):say('Ver todas las categorías','All categories')}</Text></TouchableOpacity>
             </View>
 
-            {allCategories?<View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:12,marginVertical:14}}>
-              {CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{width:"48%",marginRight:0,minHeight:72,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:24,color:category===c?"#121212":COLORS.green,marginBottom:4}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryName(c)}</Text></TouchableOpacity>)}
-            </View>:<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginVertical:8}}>{CATEGORIES.map(c => <TouchableOpacity key={c} onPress={() => setCategory(c)} style={[styles.categoryPill,{marginRight:8,minHeight:44,borderColor:COLORS.green,borderWidth:1,alignItems:"center",justifyContent:"center",padding:8}, category === c && styles.categoryActive]}><Text style={{fontSize:16,color:category===c?"#121212":COLORS.green,marginBottom:2}}>{({"All":"▦","Free Items":"🎁","Electronics":"▣","Home":"⌂","Vehicles":"🚗","Tools":"⚒","Auto Parts":"⚙","Rooms for Rent":"▤","Studios for Rent":"⌂","Apartments for Rent":"▥","Fashion":"♧","Sports":"⚽","Kids":"☆","Shoes":"👟","Kitchen":"🍳","Appliances":"▣","Furniture":"▰","Cell Phones":"▯","Computers":"▣","Jewelry & Watches":"◇","Garden":"✿","Video Games":"🎮","Baby Items":"☆","Pet Supplies":"🐾","Bicycles":"🚲","Books":"▤","Musical Instruments":"♫","Beauty & Personal Care":"✧"})[c]||"□"}</Text><Text style={[styles.categoryText,{textAlign:"center"}, category === c && styles.categoryTextActive]}>{categoryName(c)}</Text></TouchableOpacity>)}
-            </ScrollView>}
+            {allCategories ? (
+              <View style={styles.categoryGrid}>
+                {CATEGORIES.map(renderCategoryFilter)}
+              </View>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryStrip}>
+                {CATEGORIES.map(renderCategoryFilter)}
+              </ScrollView>
+            )}
             {category!=='All'&&<TouchableOpacity onPress={()=>setCategory('All')} style={{alignSelf:'flex-start',paddingVertical:6}}><Text style={{color:COLORS.green,fontWeight:'700'}}>{say('Quitar filtro de categoría','Clear category filter')} ×</Text></TouchableOpacity>}
           </>}
           {tab==='home'&&<View style={{width:'100%',minHeight:64,marginTop:12,marginBottom:2,borderRadius:10,borderWidth:1,borderColor:COLORS.line,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center',padding:8}} accessibilityLabel={say('Espacio reservado para publicidad','Reserved advertising space')}>
@@ -1449,7 +1504,7 @@ const versePresets=[
   {id:'luke137',es:'Lucas 1,37',en:'Luke 1:37'},
 ];
 const landscapePresets=landscapes.map(photo=>({...photo,id:'landscape-'+photo.id}));
-const mexicoAvatarPresets=mexicoPhotos.map(photo=>({...photo,es:photo.city,en:photo.city}));
+const mexicoAvatarPresets=mexicoPhotos.map(photo=>({...photo,es:photo.place,en:photo.place}));
 const AVATAR_ART={"jesus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><circle cx=\"50\" cy=\"32\" r=\"25\" fill=\"none\" stroke=\"#777\"/><path d=\"M20 96 Q23 64 39 62 L61 62 Q80 65 84 96\" fill=\"#aaa\"/><path d=\"M28 55 Q14 10 50 9 Q85 10 72 59 L61 67 L38 66Z\" fill=\"#333\"/><ellipse cx=\"50\" cy=\"39\" rx=\"19\" ry=\"25\" fill=\"#ddd\"/><path d=\"M31 43 Q35 69 50 72 Q65 69 69 43 Q59 60 50 55 Q41 60 31 43\" fill=\"#555\"/><path d=\"M37 35h8m10 0h8M50 36l-3 10 6 1\" stroke=\"#333\" fill=\"none\"/></svg>","guadalupe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><ellipse cx=\"50\" cy=\"50\" rx=\"43\" ry=\"48\" fill=\"#aaa\"/><path d=\"M50 5 Q18 30 12 94 H88 Q80 30 50 5\" fill=\"#444\"/><path d=\"M50 18 Q34 39 27 94 H73 Q65 39 50 18\" fill=\"#ddd\"/><ellipse cx=\"50\" cy=\"31\" rx=\"11\" ry=\"15\" fill=\"#eee\"/><path d=\"M39 52 L50 65 61 48 M50 65V83\" stroke=\"#555\" stroke-width=\"4\" fill=\"none\"/><path d=\"M22 45l4 4m48-4l4 4M20 70l4 4m52-4l4 4\" stroke=\"#fff\" stroke-width=\"2\"/></svg>","michael":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M44 45 Q5 5 5 50 Q10 80 40 70 M56 45 Q95 5 95 50 Q90 80 60 70\" fill=\"#bbb\" stroke=\"#555\"/><circle cx=\"50\" cy=\"22\" r=\"15\" fill=\"#ddd\" stroke=\"#555\"/><path d=\"M35 40H65L72 72 60 92H40L28 72Z\" fill=\"#777\" stroke=\"#222\"/><path d=\"M76 10L83 13 63 79 57 76Z\" fill=\"#333\"/><path d=\"M55 66L72 72\" stroke=\"#222\" stroke-width=\"5\"/></svg>","cross":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M42 8H58V34H84V50H58V92H42V50H16V34H42Z\" fill=\"#333\" stroke=\"#777\" stroke-width=\"2\"/></svg>","prayer":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M18 95L30 66 39 49 43 15 Q48 6 50 17 L50 53 57 66 43 95Z\" fill=\"#bbb\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M82 95L70 66 61 49 57 15 Q52 6 50 17 L50 53 43 66 57 95Z\" fill=\"#ddd\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M30 66Q50 92 70 66\" fill=\"none\" stroke=\"#333\" stroke-width=\"3\" stroke-dasharray=\"2 4\"/><path d=\"M50 83v14m-5-9h10\" stroke=\"#333\" stroke-width=\"2\"/></svg>"};
 Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">El Señor es</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">mi pastor,</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada me falta.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 23,1</text></svg>","phil413":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Todo lo puedo</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en aquel que</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">me fortalece.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Filipenses 4,13</text></svg>","john146":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Yo soy el camino,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">la verdad</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">y la vida.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Juan 14,6</text></svg>","ps912":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Dios mío,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en quien</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">confío.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 91,2</text></svg>","luke137":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Para Dios</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada es</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">imposible.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Lucas 1,37</text></svg>"});
 
@@ -1828,6 +1883,18 @@ const createStyles = COLORS => StyleSheet.create({
   themeToggle:{width:44,height:44,alignItems:'center',justifyContent:'center'},
   brand:{fontSize:23,fontWeight:'900',letterSpacing:-1,color:COLORS.navy},tagline:{fontSize:11,color:COLORS.muted,marginTop:1},langPill:{borderWidth:1,borderColor:COLORS.line,borderRadius:20,paddingHorizontal:11,paddingVertical:6},langText:{fontWeight:'800',fontSize:11,color:COLORS.navy},avatar:{width:36,height:36,borderRadius:5,backgroundColor:'#303030',alignItems:'center',justifyContent:'center'},
   page:{padding:16,paddingBottom:26},heroTitle:{fontSize:25,fontWeight:'900',color:COLORS.navy,marginTop:6},heroSub:{fontSize:13,color:COLORS.muted,marginTop:5,marginBottom:15},searchBox:{height:48,borderRadius:13,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,flexDirection:'row',alignItems:'center',paddingHorizontal:13,gap:9},searchInput:{flex:1,fontSize:14,color:COLORS.navy},
+  categoryGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:12,marginVertical:14},
+  categoryStrip:{marginVertical:8},
+  categoryFilter:{borderColor:COLORS.green,borderWidth:1,alignItems:'center',justifyContent:'center',padding:8},
+  categoryGridItem:{width:'48%',marginRight:0,minHeight:72},
+  categoryStripItem:{marginRight:8,minHeight:44},
+  categoryPhoto:{width:32,height:32,borderRadius:6,marginBottom:2},
+  categoryGridPhoto:{width:48,height:48,marginBottom:4},
+  categoryGlyph:{fontSize:16,color:COLORS.green,marginBottom:2},
+  categoryGridGlyph:{fontSize:24,marginBottom:4},
+  categoryFilterText:{textAlign:'center'},
+  categoryCredits:{gap:12,paddingVertical:12},
+  categoryCredit:{gap:6,paddingBottom:8,borderBottomWidth:1,borderColor:COLORS.line},
   categories:{marginTop:14,marginBottom:8,flexGrow:0},categoryPill:{paddingHorizontal:14,paddingVertical:9,borderRadius:22,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,marginRight:7},categoryActive:{backgroundColor:COLORS.green,borderColor:COLORS.green},categoryText:{fontSize:12,fontWeight:'700',color:COLORS.muted},categoryTextActive:{color:COLORS.onAccent},
   sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:15,marginBottom:12},sectionTitle:{fontSize:19,fontWeight:'900',color:COLORS.navy},count:{fontSize:12,color:COLORS.muted},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'},gridItem:{width:'48.5%',marginBottom:12},card:{backgroundColor:COLORS.white,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:COLORS.line},productImage:{width:'100%',aspectRatio:1.15,backgroundColor:COLORS.white,borderTopLeftRadius:14,borderTopRightRadius:14},heart:{position:'absolute',right:8,top:8,width:31,height:31,borderRadius:16,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},cardInfo:{padding:10},price:{fontSize:17,fontWeight:'900',color:COLORS.navy},productTitle:{fontSize:12,fontWeight:'700',color:COLORS.navy,marginTop:4,minHeight:32},location:{fontSize:10,color:COLORS.muted,marginTop:7},empty:{textAlign:'center',color:COLORS.muted,padding:30},
   adPlaceholder:{marginTop:15,padding:13,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:COLORS.line,backgroundColor:COLORS.white},adLabel:{fontSize:9,color:COLORS.muted,fontWeight:'800',letterSpacing:1},adText:{fontSize:12,color:COLORS.muted,marginTop:5},

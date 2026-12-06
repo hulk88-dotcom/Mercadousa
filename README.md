@@ -139,3 +139,14 @@ where id = '<UUID verificado>'::uuid and email_confirmed_at is not null;
 Los 50 paquetes Premium se incluyen en la APK y se pueden seleccionar en
 Ajustes. Son traducciones automáticas del catálogo de interfaz. El contenido
 que escriben los usuarios se muestra en su idioma original.
+
+## Fotografías de MercadoUSA 1.3.8
+
+- [Paisajes de México](src/data/mexicoPhotos.json). Los archivos en `assets/mexico`
+  se redimensionaron. El catálogo identifica la foto recortada. La aplicación
+  puede recortar la vista previa.
+- [Fotografías de categorías](src/data/categoryPhotoCredits.json). Los archivos
+  en `assets/categories` se recortaron y redimensionaron a 144 × 144 píxeles.
+
+Cada entrada incluye el título, autor, enlace a la fuente y licencia aplicable
+a la fotografía. Las atribuciones también se pueden consultar en la aplicación.
