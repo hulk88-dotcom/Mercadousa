@@ -3,6 +3,7 @@ import ChatAppearanceEditor from './src/components/ChatAppearanceEditor';
 import { DEFAULT_CHAT_LOOK, chatColors, messageAppearance, readChatLook, readableText, wallpaperOpacity } from './src/data/chatAppearance.mjs';
 import MexicoTheme, { MexicoPhotoBanner, useMexicoHour } from './src/components/MexicoTheme';
 import { mexicoPhotos } from './src/data/mexicoPhotos';
+import { premiumAbstracts, premiumAvatars, premiumProfileImages } from './src/data/premiumProfileImages';
 import { accentText, mexicoPhoto, readMexicoTheme } from './src/data/mexicoTheme.mjs';
 import { toByteArray } from 'base64-js';
 import { openCheckout } from './src/lib/marketplacePayments';
@@ -487,6 +488,17 @@ const [newPassword, setNewPassword] = useState('');
   const t = useMemo(()=>messagesFor(language),[language]);
   const [avatarOpen,setAvatarOpen]=useState(false);
   const [avatarPreview,setAvatarPreview]=useState(false);
+  const [pendingAvatar,setPendingAvatar]=useState(null);
+  const [savingPreset,setSavingPreset]=useState(false);
+  function closeAvatarPicker() {
+    setAvatarOpen(false);
+    setPendingAvatar(null);
+  }
+  useEffect(()=>{
+    setAvatarOpen(false);
+    setAvatarPreview(false);
+    setPendingAvatar(null);
+  },[user?.id]);
   const avatarWindow=useWindowDimensions();
   const resolveChatLook = look => chatColors(look, COLORS);
   const chatAppearance = resolveChatLook(chatLook);
@@ -506,7 +518,16 @@ const [newPassword, setNewPassword] = useState('');
     </View>;
   };
   const [avatarGroup,setAvatarGroup]=useState('religious');
-  const visibleAvatarGroup=avatarGroup==='mexico'&&!benefits?.premium?'religious':avatarGroup;
+  const [premiumAvatarGroup,setPremiumAvatarGroup]=useState('abstracts');
+  const premiumGroups=['mexico','premium'];
+  const canBrowsePremiumAvatars=!!user&&benefits?.premium===true;
+  const visibleAvatarGroup=premiumGroups.includes(avatarGroup)&&!canBrowsePremiumAvatars
+    ? 'religious' : avatarGroup;
+  const pendingPreset=pendingAvatar?.userId===user?.id ? pendingAvatar?.id : null;
+  const canApplyPreset=!!pendingPreset&&(!requiresPremiumAvatar(pendingPreset)||canBrowsePremiumAvatars);
+  function previewPreset(id) {
+    if(user&&(!requiresPremiumAvatar(id)||canBrowsePremiumAvatars))setPendingAvatar({id,userId:user.id});
+  }
   const avatarSaving=useRef(false);
   const chatScroll=useRef(null);
   const [chatProfile,setChatProfile]=useState(null);
@@ -526,23 +547,23 @@ const [newPassword, setNewPassword] = useState('');
     loadPeer();const timer=setInterval(loadPeer,10000);
     return()=>{active=false;clearInterval(timer);};
   },[chatPeerId,tab]);
-  async function choosePreset(id) {
-    if(!user) return setAuthOpen(true);
-    if(mexicoAvatarPresets.some(photo=>photo.id===id)&&!benefits?.premium)return;
+  async function applyPreset() {
+    if(!user||!canApplyPreset||avatarSaving.current)return;
     if(previewMode)return Alert.alert(say('Modo de simulación','Preview mode'));
-    if(avatarSaving.current) return;
     avatarSaving.current=true;
+    setSavingPreset(true);
     try {
-      const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:id,avatar_url:null}});
-      if(error) throw error;
+      const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:pendingPreset,avatar_url:null}});
+      if(error)throw error;
       if(currentUserId.current===user.id){
         setUser(data.user);
-        setAvatarOpen(false);
+        closeAvatarPicker();
       }
     } catch(error) {
-      Alert.alert(t.error,error.message);
+      Alert.alert(t.error,say('No se pudo aplicar la foto. Verifica tu conexión o tu membresía Premium e inténtalo de nuevo.','Could not apply the photo. Check your connection or Premium membership and try again.'));
     } finally {
       avatarSaving.current=false;
+      setSavingPreset(false);
     }
   }
   async function changeAvatar() {
@@ -564,7 +585,7 @@ const [newPassword, setNewPassword] = useState('');
       if(authError)throw authError;
       if(currentUserId.current===user.id){
         setUser(updated.user);
-        setAvatarOpen(false);
+        closeAvatarPicker();
       }
     } catch(e){Alert.alert(say('Error de fotografía','Photo error'),e.message);}
     finally{avatarSaving.current=false;}
@@ -1030,45 +1051,76 @@ image_urls: imageUrls, ...coords
                 </View>
               </SafeAreaView>
             </Modal>
-            <Modal visible={avatarOpen} transparent animationType="slide" onRequestClose={()=>setAvatarOpen(false)}>
+            <Modal visible={avatarOpen&&!!user} transparent animationType="slide" onRequestClose={closeAvatarPicker}>
               <SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:12,paddingVertical:8}}>
                 <View style={{flex:1,backgroundColor:COLORS.white,borderRadius:20,padding:12,minHeight:0,overflow:'hidden'}}>
                   <Text style={{color:COLORS.navy,fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
-                  <View style={{flexDirection:'row',gap:8,marginBottom:12}}>
+                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:12}}>
                     {[
                       ['religious',say('Religiosas','Religious')],
                       ['prayers',say('Oraciones','Prayers')],
                       ['landscape',say('Playas y paisajes','Beaches & scenery')],
-                      ...(benefits?.premium?[['mexico',say('México Premium','Mexico Premium')]]:[]),
+                      ...(canBrowsePremiumAvatars?[['mexico',say('México Premium','Mexico Premium')],['premium','Premium']]:[]),
                     ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
-                      accessibilityState={{selected:visibleAvatarGroup===group}} onPress={()=>setAvatarGroup(group)}
-                      style={{flex:1,paddingVertical:12,borderRadius:10,backgroundColor:visibleAvatarGroup===group?COLORS.green:COLORS.bg}}>
+                      accessibilityState={{selected:visibleAvatarGroup===group}} onPress={()=>{setPendingAvatar(null);setAvatarGroup(group);}}
+                      style={{flexGrow:1,paddingHorizontal:8,paddingVertical:10,borderRadius:10,backgroundColor:visibleAvatarGroup===group?COLORS.green:COLORS.bg}}>
                       <Text style={{fontWeight:'800',textAlign:'center',color:visibleAvatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                     </TouchableOpacity>)}
                   </View>
-                  <ScrollView key={visibleAvatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
-                    {visibleAvatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
-                    {visibleAvatarGroup==='prayers' && <>
-                      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
-                      <AvatarChoices entries={prayerCards} onChoose={choosePreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
-                      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos','Bible verses')}</Text>
-                      <AvatarChoices entries={versePresets} onChoose={choosePreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
-                    </>}
-                    {visibleAvatarGroup==='mexico' && <>
-                      <AvatarChoices entries={mexicoAvatarPresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
-                      {mexicoPhotos.map(photo=><TouchableOpacity key={photo.id} accessibilityRole="link" onPress={()=>Linking.openURL(photo.source).catch(()=>Alert.alert(t.error))} style={{paddingVertical:8}}>
-                        <Text style={styles.muted}>{photo.place} · {photo.author} · {photo.license}</Text>
+                  <ScrollView key={visibleAvatarGroup==='premium'?premiumAvatarGroup:visibleAvatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
+                    {visibleAvatarGroup==='premium'&&<View style={{flexDirection:'row',gap:8,marginBottom:12}}>
+                      {[
+                        ['abstracts',say('Abstractas','Abstracts')],
+                        ['avatars',say('Avatares','Avatars')],
+                      ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
+                        accessibilityState={{selected:premiumAvatarGroup===group}}
+                        onPress={()=>{setPendingAvatar(null);setPremiumAvatarGroup(group);}}
+                        style={{flex:1,padding:10,borderRadius:10,backgroundColor:premiumAvatarGroup===group?COLORS.green:COLORS.bg}}>
+                        <Text style={{fontWeight:'800',textAlign:'center',color:premiumAvatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                       </TouchableOpacity>)}
-                    </>}
-                    {visibleAvatarGroup==='landscape' && <>
-                      <AvatarChoices entries={landscapePresets} onChoose={choosePreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
-                      <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}>
-                        <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
+                    </View>}
+                    {canApplyPreset?<View style={{flex:1,justifyContent:'center',alignItems:'center',gap:10}}>
+                      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text>
+                      <AvatarArt preset={pendingPreset} language={language} square contain
+                        size={Math.min(380,avatarWindow.width-54,Math.max(100,avatarWindow.height-385))}/>
+                      <TouchableOpacity accessibilityRole="button" onPress={()=>setPendingAvatar(null)} style={styles.secondaryButton}>
+                        <Text style={styles.secondaryText}>{say('Volver a las imágenes','Back to images')}</Text>
                       </TouchableOpacity>
+                    </View>:<>
+                      {visibleAvatarGroup==='premium'&&<AvatarChoices
+                        entries={premiumAvatarGroup==='abstracts'?premiumAbstracts:premiumAvatars}
+                        onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>}
+                      {visibleAvatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
+                      {visibleAvatarGroup==='prayers' && <>
+                        <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
+                        <AvatarChoices entries={prayerCards} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
+                        <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos','Bible verses')}</Text>
+                        <AvatarChoices entries={versePresets} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
+                      </>}
+                      {visibleAvatarGroup==='mexico' && <>
+                        <AvatarChoices entries={mexicoAvatarPresets} onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
+                        {mexicoPhotos.map(photo=><TouchableOpacity key={photo.id} accessibilityRole="link" onPress={()=>Linking.openURL(photo.source).catch(()=>Alert.alert(t.error))} style={{paddingVertical:8}}>
+                          <Text style={styles.muted}>{photo.place} · {photo.author} · {photo.license}</Text>
+                        </TouchableOpacity>)}
+                      </>}
+                      {visibleAvatarGroup==='landscape' && <>
+                        <AvatarChoices entries={landscapePresets} onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
+                        <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}>
+                          <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
+                        </TouchableOpacity>
+                      </>}
                     </>}
                   </ScrollView>
-                  <View style={{paddingTop:8,borderTopWidth:1,borderTopColor:COLORS.line}}><TouchableOpacity style={styles.primaryButton} onPress={changeAvatar}><Text style={styles.primaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
-                  <TouchableOpacity onPress={()=>setAvatarOpen(false)} style={{padding:10,alignItems:'center'}}><Text style={{color:COLORS.navy}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
+                  <View style={{paddingTop:8,borderTopWidth:1,borderTopColor:COLORS.line}}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:!canApplyPreset||savingPreset,busy:savingPreset}}
+                      disabled={!canApplyPreset||savingPreset} onPress={applyPreset}
+                      style={[styles.primaryButton,{marginTop:0,opacity:canApplyPreset&&!savingPreset?1:0.55}]}>
+                      <Text style={styles.primaryText}>{savingPreset?say('Guardando…','Saving…'):say('Aplicar foto de perfil','Apply profile photo')}</Text>
+                    </TouchableOpacity>
+                    <View style={{flexDirection:'row',justifyContent:'space-around',flexWrap:'wrap'}}>
+                      <TouchableOpacity accessibilityRole="button" style={{padding:10}} disabled={savingPreset} onPress={changeAvatar}><Text style={styles.secondaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
+                      <TouchableOpacity accessibilityRole="button" disabled={savingPreset} onPress={closeAvatarPicker} style={{padding:10}}><Text style={{color:COLORS.navy}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               </SafeAreaView>
@@ -1505,6 +1557,9 @@ const versePresets=[
 ];
 const landscapePresets=landscapes.map(photo=>({...photo,id:'landscape-'+photo.id}));
 const mexicoAvatarPresets=mexicoPhotos.map(photo=>({...photo,es:photo.place,en:photo.place}));
+function requiresPremiumAvatar(id) {
+  return premiumProfileImages.has(id)||mexicoAvatarPresets.some(photo=>photo.id===id);
+}
 const AVATAR_ART={"jesus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><circle cx=\"50\" cy=\"32\" r=\"25\" fill=\"none\" stroke=\"#777\"/><path d=\"M20 96 Q23 64 39 62 L61 62 Q80 65 84 96\" fill=\"#aaa\"/><path d=\"M28 55 Q14 10 50 9 Q85 10 72 59 L61 67 L38 66Z\" fill=\"#333\"/><ellipse cx=\"50\" cy=\"39\" rx=\"19\" ry=\"25\" fill=\"#ddd\"/><path d=\"M31 43 Q35 69 50 72 Q65 69 69 43 Q59 60 50 55 Q41 60 31 43\" fill=\"#555\"/><path d=\"M37 35h8m10 0h8M50 36l-3 10 6 1\" stroke=\"#333\" fill=\"none\"/></svg>","guadalupe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><ellipse cx=\"50\" cy=\"50\" rx=\"43\" ry=\"48\" fill=\"#aaa\"/><path d=\"M50 5 Q18 30 12 94 H88 Q80 30 50 5\" fill=\"#444\"/><path d=\"M50 18 Q34 39 27 94 H73 Q65 39 50 18\" fill=\"#ddd\"/><ellipse cx=\"50\" cy=\"31\" rx=\"11\" ry=\"15\" fill=\"#eee\"/><path d=\"M39 52 L50 65 61 48 M50 65V83\" stroke=\"#555\" stroke-width=\"4\" fill=\"none\"/><path d=\"M22 45l4 4m48-4l4 4M20 70l4 4m52-4l4 4\" stroke=\"#fff\" stroke-width=\"2\"/></svg>","michael":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M44 45 Q5 5 5 50 Q10 80 40 70 M56 45 Q95 5 95 50 Q90 80 60 70\" fill=\"#bbb\" stroke=\"#555\"/><circle cx=\"50\" cy=\"22\" r=\"15\" fill=\"#ddd\" stroke=\"#555\"/><path d=\"M35 40H65L72 72 60 92H40L28 72Z\" fill=\"#777\" stroke=\"#222\"/><path d=\"M76 10L83 13 63 79 57 76Z\" fill=\"#333\"/><path d=\"M55 66L72 72\" stroke=\"#222\" stroke-width=\"5\"/></svg>","cross":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M42 8H58V34H84V50H58V92H42V50H16V34H42Z\" fill=\"#333\" stroke=\"#777\" stroke-width=\"2\"/></svg>","prayer":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M18 95L30 66 39 49 43 15 Q48 6 50 17 L50 53 57 66 43 95Z\" fill=\"#bbb\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M82 95L70 66 61 49 57 15 Q52 6 50 17 L50 53 43 66 57 95Z\" fill=\"#ddd\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M30 66Q50 92 70 66\" fill=\"none\" stroke=\"#333\" stroke-width=\"3\" stroke-dasharray=\"2 4\"/><path d=\"M50 83v14m-5-9h10\" stroke=\"#333\" stroke-width=\"2\"/></svg>"};
 Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">El Señor es</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">mi pastor,</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada me falta.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 23,1</text></svg>","phil413":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Todo lo puedo</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en aquel que</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">me fortalece.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Filipenses 4,13</text></svg>","john146":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Yo soy el camino,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">la verdad</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">y la vida.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Juan 14,6</text></svg>","ps912":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Dios mío,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en quien</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">confío.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 91,2</text></svg>","luke137":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Para Dios</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada es</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">imposible.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Lucas 1,37</text></svg>"});
 
@@ -1529,7 +1584,8 @@ function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
   const id=preset||user?.user_metadata?.avatar_preset;
   const image=religiousImages.find(entry=>entry.id===id)?.image
     ?? landscapePresets.find(entry=>entry.id===id)?.image
-    ?? mexicoAvatarPresets.find(entry=>entry.id===id)?.image;
+    ?? mexicoAvatarPresets.find(entry=>entry.id===id)?.image
+    ?? premiumProfileImages.get(id);
   const prayer=prayerCards.find(card=>card.id===id);
   const xml=prayer?prayerArtwork(prayer,language==='es'?'es':'en',COLORS.light?COLORS:undefined):Object.hasOwn(AVATAR_ART,id)?AVATAR_ART[id]:null;
   const url=user?.user_metadata?.avatar_url;

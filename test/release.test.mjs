@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { categoryLabel, listingCategories } from '../src/data/categories.mjs';
@@ -54,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 21', () => {
+test('Android keeps the existing package ID and advances to versionCode 22', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.8');
+  assert.equal(expo.version, '1.3.9');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 21);
+  assert.equal(expo.android.versionCode, 22);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -122,7 +123,7 @@ test('religious gallery bundles 20 distinct illustrations and ten bilingual pray
   assert.equal(ids.size, 10);
   for (const id of ['trust', 'peace', 'mary', 'faith', 'thanks']) assert.ok(ids.has(id));
   const light = { white: "#F7FAF8", green: "#14543D", navy: "#161C19" };
-  assert.match(app, /entries=\{prayerCards\}.*selected=\{user\?\.user_metadata\?\.avatar_preset\}/);
+  assert.match(app, /entries=\{prayerCards\}.*onChoose=\{previewPreset\}.*selected=\{user\?\.user_metadata\?\.avatar_preset\}/);
   for (const card of prayerCards) {
     assert.ok(card.es && card.en && card.esLines.length && card.enLines.length);
     assert.notEqual(prayerArtwork(card, 'es'), prayerArtwork(card, 'en'));
@@ -295,4 +296,34 @@ test('bubble visibility and text contrast work in both light and dark chats', as
       assert.ok(contrastRatio(time, container.backgroundColor) >= 4.5);
     }
   }
+});
+
+test('Premium profile collections include 50 unique, optimized square images with bilingual labels', () => {
+  const dir = new URL('../assets/premium-profile/', import.meta.url);
+  const manifest = readFileSync(new URL('../src/data/premiumProfileImages.js', import.meta.url), 'utf8');
+  const entries = [...manifest.matchAll(/id: '(premium-(abstract|portrait)-\d{2})', es: '([^']+)', en: '([^']+)', image: require\('..\/..\/assets\/premium-profile\/([^']+)'\)/g)];
+  const hashes = new Set();
+  let totalBytes = 0;
+  for (const [, id, , es, en, file] of entries) {
+    assert.equal(file, id + '.jpg');
+    assert.ok(es.trim() && en.trim());
+    const image = readFileSync(new URL(file, dir));
+    assert.equal(image.readUInt16BE(), 0xffd8);
+    let offset = 2;
+    while (offset + 9 < image.length && image.readUInt16BE(offset) !== 0xffc0) {
+      offset += 2 + image.readUInt16BE(offset + 2);
+    }
+    assert.equal(image.readUInt16BE(offset), 0xffc0);
+    assert.equal(image.readUInt16BE(offset + 5), 244);
+    assert.equal(image.readUInt16BE(offset + 7), 244);
+    hashes.add(createHash('sha256').update(image).digest('hex'));
+    totalBytes += image.length;
+  }
+  for (const collection of ['abstract', 'portrait']) {
+    const expected = Array.from({ length: 25 }, (_, index) => 'premium-' + collection + '-' + String(index + 1).padStart(2, '0'));
+    assert.deepEqual(entries.filter(entry => entry[2] === collection).map(entry => entry[1]), expected);
+  }
+  assert.deepEqual(entries.map(entry => entry[5]).sort(), readdirSync(dir).sort());
+  assert.equal(hashes.size, 50);
+  assert.ok(totalBytes < 1_200_000, 'Premium images should fit within 1.2 MB');
 });
