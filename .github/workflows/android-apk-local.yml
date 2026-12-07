@@ -1,172 +1,31 @@
-name: Android APK local (EAS)
+name: Verify Profile Photo scrolling
 on:
   workflow_dispatch:
-  push:
-    branches: [mercadousa-1.3.13]
-concurrency:
-  group: signed-android-release
-  cancel-in-progress: false
 permissions:
-  contents: read
   actions: read
+  contents: read
 jobs:
-  apk:
+  scroll:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      CI: '1'
-      npm_config_audit: 'false'
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.16.0'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Verify preinstalled Android SDK
-        run: |
-          test -d "$ANDROID_HOME"
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
-          test -n "$SDKMANAGER"
-          dirname "$SDKMANAGER" >> "$GITHUB_PATH"
-          "$SDKMANAGER" --version
-          ls "$ANDROID_HOME/build-tools"
-      - name: Keep original launcher icon
-        run: |
-          rm -f assets/launcher-icons/alternate_{1,2,3,4,5}.png
-      - name: Verify Expo access
+      - name: Wait for the signed APK
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then echo "::error::EXPO_TOKEN repository secret is required to retrieve existing Android signing credentials"; exit 1; fi
-          npx --yes eas-cli whoami
-      - name: Install project dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci; elif [ -f yarn.lock ]; then yarn install --frozen-lockfile; else npm install; fi
-          npx expo config --type public > /dev/null
-      - name: Run release tests on Node.js 22
-        run: npm test
-      - name: Test the public listing worker
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
-          node web/build.mjs
-          node --test web/worker.test.mjs
-      - name: Validate JavaScript bundle
-        run: npx expo export --platform android --max-workers 2 --output-dir "$RUNNER_TEMP/mercadousa-export"
-      - name: Download previous signed APK
-        run: |
-          curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.1.8/MercadoUSA-1.1.8.apk" \
-            --output "$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-      - name: Download the published 1.3.12 APK
-        run: |
-          curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.12/MercadoUSA-1.3.12.apk" \
-            --output "$RUNNER_TEMP/MercadoUSA-1.3.12.apk"
-      - name: Configure Maven Central mirror for Gradle
-        run: |
-          curl --fail --silent --show-error --retry 3 --output /dev/null \
-            https://maven-central.storage-download.googleapis.com/maven2/com/google/code/gson/gson/2.9.1/gson-2.9.1.pom
-          install -D .github/scripts/maven-central-mirror.init.gradle \
-            "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/mercadousa-central.init.gradle"
-      - name: Build signed APK locally
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
-      - name: Verify signing certificate and Android version
-        run: |
-          sdkmanager "build-tools;35.0.0"
-          build_tools="$ANDROID_HOME/build-tools/35.0.0"
-          original_apk="$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
-          certificate() {
-            local report digest
-            report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
-            printf '%s\n' "$report" >&2
-            digest=$(awk '/certificate SHA-256 digest:/ && !/Source Stamp/ {print $NF}' <<< "$report" | sort)
-            if [[ -z "$digest" ]]; then
-              echo "::error::No signing certificate SHA-256 found for $1" >&2
-              return 1
-            fi
-            printf '%s\n' "$digest"
-          }
-          original=$(certificate "$original_apk")
-          base_apk="$RUNNER_TEMP/MercadoUSA-1.3.12.apk"
-          base=$(certificate "$base_apk")
-          current=$(certificate "$release_apk")
-          expected=73012efee1de24d6c1658c0ae09f0008ecdbc0009d7ddf3060e1f621f42f8798
-          if [[ "$current" != "$expected" ]]; then
-            echo "::error::Expected signing certificate SHA-256 $expected, found $current"
-            exit 1
-          fi
-          [[ "$base" == "$current" ]]
-          base_badging=$("$build_tools/aapt" dump badging "$base_apk")
-          [[ "$base_badging" == *"name='com.tumarca.mercadousa' versionCode='25' versionName='1.3.12'"* ]]
-          if [[ "$original" != "$current" ]]; then
-            echo "::error::The new APK does not match the previous MercadoUSA signing certificate"
-            exit 1
-          fi
-          echo "Verified original signing certificate SHA-256: $current"
-
-          previous_badging=$("$build_tools/aapt" dump badging "$original_apk")
-          release_badging=$("$build_tools/aapt" dump badging "$release_apk")
-          previous_package=$(sed -n '/^package: /p' <<< "$previous_badging")
-          release_package=$(sed -n '/^package: /p' <<< "$release_badging")
-          echo "$previous_package"
-          echo "$release_package"
-          [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.3.13'"* ]]
-          previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
-          release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ "$previous_code" == 8 && "$release_code" == 26 ]]
+          gh run watch 47739047198 --exit-status --interval 30
+          gh run download 47739047198 -n MercadoUSA-1.3.13-Android -D "$RUNNER_TEMP"
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Verify in-place upgrade and the Android App Link
+      - name: Verify upward and downward swipes
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash .github/scripts/check-android-upgrade.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MercadoUSA-1.3.13-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.3.13.apk
-          if-no-files-found: error
-
-  publish:
-    needs: apk
-    if: github.ref == 'refs/heads/mercadousa-1.3.13'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: MercadoUSA-1.3.13-Android
-      - name: Publish the verified APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          apk=MercadoUSA-1.3.13.apk
-          unzip -tq "$apk"
-          sha256sum "$apk" > "$apk.sha256"
-          cat > release-notes.md <<'NOTES'
-          - Toma una selfie o elige, recorta y confirma una foto personal. Puedes volver al avatar predeterminado.
-          - Elige entre diez nuevas imágenes con versículos bíblicos en español e inglés.
-          - Firma original verificada contra las APK de MercadoUSA 1.3.12 y 1.1.8.
-          NOTES
-          if gh release view v1.3.13 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "La publicación v1.3.13 ya existe."
-          else
-            gh release create v1.3.13 "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title 'MercadoUSA 1.3.13' --notes-file release-notes.md
-          fi
+          script: python3 .github/scripts/check-profile-scroll.py
