@@ -222,7 +222,9 @@ test('the free scenery catalog rotates through 100 unique photos and preserves p
   assert.equal(defaults.rotation, true);
   assert.equal(us.length, 50);
   for (const photo of us) {
-    assert.ok(photo.author && photo.descriptionEs && photo.descriptionEn && photo.licenseUrl);
+    assert.ok(photo.author && photo.descriptionEs && photo.descriptionEn);
+    assert.match(photo.licenseUrl, /^https:\/\/creativecommons\.org\//);
+    assert.match(photo.source, /^https:\/\/commons\.wikimedia\.org\//);
     assert.match(photo.license, /^(CC BY|CC0|Public domain)/);
     assert.ok(readFileSync(new URL('../assets/usa/'+photo.id+'.jpg', import.meta.url)).length > 5000);
   }
