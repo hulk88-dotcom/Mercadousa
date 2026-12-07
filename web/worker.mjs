@@ -210,6 +210,37 @@ function jpeg(request, base64) {
   });
 }
 
+async function downloadAndroidRelease(request) {
+  const filename = 'MercadoUSA-1.3.14.apk';
+  const upstreamHeaders = new Headers();
+  for (const name of ['range', 'if-range']) {
+    const value = request.headers.get(name);
+    if (value) upstreamHeaders.set(name, value);
+  }
+
+  try {
+    const apk = await fetch(apkRelease + 'v1.3.14/' + filename, {
+      method: request.method, headers: upstreamHeaders,
+    });
+    if (!apk.ok && apk.status !== 416) throw new Error('APK download unavailable');
+    const headers = new Headers({
+      'content-type': 'application/vnd.android.package-archive',
+      'content-disposition': 'attachment; filename="' + filename + '"',
+      'cache-control': apk.ok ? 'public, max-age=86400, immutable' : 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    for (const name of ['accept-ranges', 'content-range', 'etag', 'last-modified']) {
+      const value = apk.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    return new Response(request.method === 'HEAD' ? null : apk.body, {status: apk.status, headers});
+  } catch {
+    return new Response('MercadoUSA 1.3.14 is temporarily unavailable.', {
+      status: 502, headers: {'cache-control': 'no-store'},
+    });
+  }
+}
+
 async function downloadAndroid() {
   let version = '1.3.10';
   try {
@@ -255,6 +286,7 @@ export default {
         headers: {'content-type': 'image/svg+xml', 'content-security-policy': "default-src 'none'; sandbox"},
       });
     }
+    if (url.pathname === '/download/android/1.3.14') return downloadAndroidRelease(request);
     if (url.pathname === '/download/android') return downloadAndroid();
     if (url.pathname === '/') return notice(request, language, words, words.browse, 200);
 

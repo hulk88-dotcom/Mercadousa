@@ -75,3 +75,28 @@ test('renders both languages and protects public markup, associations and unavai
   assert.equal((await worker.fetch(new Request(link))).status, 503);
   assert.equal((await worker.fetch(new Request(link, {method: 'POST'}))).status, 405);
 });
+
+test('streams the exact Android release as a direct public attachment', async context => {
+  const path = publicListingOrigin + '/download/android/1.3.14';
+  const fetchAsset = context.mock.method(globalThis, 'fetch', async (_url, options) => {
+    if (options.method === 'HEAD') return new Response(null, {headers: {'accept-ranges': 'bytes'}});
+    if (options.headers.has('range')) {
+      return new Response('PK', {status: 206, headers: {'content-range': 'bytes 0-1/10'}});
+    }
+    return new Response('signed APK');
+  });
+  const response = await worker.fetch(new Request(path));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-disposition'), 'attachment; filename="MercadoUSA-1.3.14.apk"');
+  assert.equal(await response.text(), 'signed APK');
+  assert.match(fetchAsset.mock.calls[0].arguments[0], /v1\.3\.14\/MercadoUSA-1\.3\.14\.apk$/);
+
+  const range = await worker.fetch(new Request(path, {headers: {range: 'bytes=0-1'}}));
+  assert.equal(range.status, 206);
+  assert.equal(range.headers.get('content-range'), 'bytes 0-1/10');
+  assert.equal(await range.text(), 'PK');
+
+  const head = await worker.fetch(new Request(path, {method: 'HEAD'}));
+  assert.equal(head.headers.get('accept-ranges'), 'bytes');
+  assert.equal(await head.text(), '');
+});
