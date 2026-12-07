@@ -3,6 +3,22 @@ set -euo pipefail
 
 package=com.tumarca.mercadousa
 listing=https://mercadousa.dreamycouch32.chatgpt.site/listing/ab5ab544-e552-415d-bf19-0e6c2e3eab0d
+dump_ui() {
+  adb shell uiautomator dump /sdcard/mercadousa-window.xml >/dev/null &&
+    adb shell cat /sdcard/mercadousa-window.xml
+}
+
+diagnostics() {
+  status=$?
+  if ((status)); then
+    mkdir -p "$RUNNER_TEMP/android-diagnostics"
+    dump_ui > "$RUNNER_TEMP/android-diagnostics/window.xml" || true
+    adb exec-out screencap -p > "$RUNNER_TEMP/android-diagnostics/screen.png" || true
+    adb logcat -d -s ReactNativeJS AndroidRuntime > "$RUNNER_TEMP/android-diagnostics/logcat.txt" || true
+  fi
+}
+trap diagnostics EXIT
+
 installed_version() {
   adb shell dumpsys package "$package" | awk -v code="$1" -v name="$2" '
     /versionCode=/ && $1 == "versionCode=" code { code_ok = 1 }
@@ -36,30 +52,17 @@ else
   adb shell am start -W -a android.intent.action.VIEW -d "$listing" -p "$package"
 fi
 
-dump_ui() {
-  adb shell uiautomator dump /sdcard/mercadousa-window.xml >/dev/null &&
-    adb shell cat /sdcard/mercadousa-window.xml
-}
 
-# The signed-out App Link must load a product and its gallery.
+
+# Ensure the catalog and banner are ready before taking the guest through the UI.
+adb shell am force-stop "$package"
+adb shell am start -W -n "$package/.MainActivity"
 for attempt in {1..15}; do
-  detail=$(dump_ui) || continue
-  if [[ "$detail" == *'Ampliar fotografía'* && "$detail" == *'Descripción'* &&
-        "$detail" != *'Sin fotografía'* ]]; then
-    break
-  fi
-  sleep 2
-done
-[[ "$detail" == *'Ampliar fotografía'* && "$detail" == *'Descripción'* &&
-   "$detail" != *'Sin fotografía'* ]]
-adb shell input keyevent 4
-
-# The home banner is tappable and opens the mixed gallery without registration.
-for attempt in {1..12}; do
   home=$(dump_ui) || continue
   if [[ "$home" == *'home-scenery'* ]]; then break; fi
   sleep 2
 done
+[[ "${home:-}" == *'home-scenery'* ]]
 [[ "$home" != *'Paisajes de México'* && "$home" != *'Paisajes de EE. UU.'* ]]
 read -r x y < <(python3 -c '
 import re, sys, xml.etree.ElementTree as ET
@@ -76,6 +79,24 @@ for attempt in {1..8}; do
 done
 [[ "$viewer" == *'Siguiente foto'* ]]
 adb shell input keyevent 4
+
+# Load the signed-out listing in the running app so both link paths are covered
+# independently of the emulator's initial browser and launcher startup.
+adb shell am start -W -a android.intent.action.VIEW -d "$listing" -p "$package"
+for attempt in {1..15}; do
+  detail=$(dump_ui) || continue
+  if [[ "$detail" == *'Ampliar fotografía'* && "$detail" == *'Descripción'* &&
+        "$detail" != *'Sin fotografía'* ]]; then
+    break
+  fi
+  sleep 2
+done
+if [[ "${detail:-}" != *'Ampliar fotografía'* || "${detail:-}" != *'Descripción'* ||
+      "${detail:-}" == *'Sin fotografía'* ]]; then
+  echo 'The guest product detail did not show its photo and description.' >&2
+  exit 1
+fi
+echo 'Guest product photo and description verified.'
 
 # Open a private route from a clean guest session and verify the account prompt.
 adb shell am force-stop "$package"

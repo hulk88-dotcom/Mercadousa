@@ -163,6 +163,13 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash .github/scripts/check-android-upgrade.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-diagnostics-${{ matrix.api }}
+          path: ${{ runner.temp }}/android-diagnostics
+          if-no-files-found: ignore
+
 
   publish:
     needs: [apk, android-compatibility]
