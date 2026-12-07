@@ -13,6 +13,8 @@ diagnostics() {
   if ((status)); then
     mkdir -p "$RUNNER_TEMP/android-diagnostics"
     dump_ui > "$RUNNER_TEMP/android-diagnostics/window.xml" || true
+    adb shell dumpsys activity activities | rg "ResumedActivity" || true
+    adb shell dumpsys window | rg "mCurrentFocus" || true
     adb exec-out screencap -p > "$RUNNER_TEMP/android-diagnostics/screen.png" || true
     adb logcat -d -s ReactNativeJS AndroidRuntime > "$RUNNER_TEMP/android-diagnostics/logcat.txt" || true
   fi
@@ -26,6 +28,9 @@ installed_version() {
     END { exit !(code_ok && name_ok) }'
 }
 
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell cmd statusbar collapse
 adb install "$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
 installed_version 27 1.3.14
 first_install=$(adb shell dumpsys package "$package" | sed -n 's/^[[:space:]]*firstInstallTime=//p')

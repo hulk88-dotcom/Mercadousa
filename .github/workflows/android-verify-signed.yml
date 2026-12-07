@@ -1,0 +1,101 @@
+name: Verify signed MercadoUSA 1.3.15
+on:
+  push:
+    branches: [verify/mercadousa-1.3.15-android]
+permissions:
+  contents: read
+  actions: read
+env:
+  SIGNED_RUN: '47749563790'
+  SIGNED_SHA: '97cd343'
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 30
+            profile: pixel_2
+          - api: 34
+            profile: pixel_5
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm the exact signed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run view "$SIGNED_RUN" --json headSha,jobs --jq 'select(.jobs[] | .name=="apk" and .conclusion=="success") | .headSha')
+          [[ "$sha" == "$SIGNED_SHA"* ]]
+          git fetch --depth=1 origin "$sha"
+          git diff --exit-code "$sha" HEAD -- . ':(exclude).github'
+      - uses: actions/download-artifact@v4
+        if: matrix.api == 34
+        with:
+          name: android-diagnostics-34
+          path: ${{ runner.temp }}/previous-diagnostics
+          run-id: ${{ env.SIGNED_RUN }}
+          github-token: ${{ github.token }}
+      - name: Inspect the earlier emulator failure
+        if: matrix.api == 34
+        run: |
+          python3 - "$RUNNER_TEMP/previous-diagnostics/window.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          try:
+              root = ET.parse(sys.argv[1])
+              for node in root.iter("node"):
+                  content = [node.get(key) for key in ("package", "resource-id", "text", "content-desc")]
+                  if any(content[1:]):
+                      print(" | ".join(v for v in content if v))
+          except ET.ParseError:
+              print("The emulator UI dump was empty.")
+          PY
+          if test -f "$RUNNER_TEMP/previous-diagnostics/logcat.txt"; then
+            tail -60 "$RUNNER_TEMP/previous-diagnostics/logcat.txt"
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: MercadoUSA-1.3.15-Android
+          path: ${{ runner.temp }}
+          run-id: ${{ env.SIGNED_RUN }}
+          github-token: ${{ github.token }}
+      - name: Download the previous APK
+        run: curl -fsSL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.14/MercadoUSA-1.3.14.apk" -o "$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify in-place upgrade and the guest UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          profile: ${{ matrix.profile }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash .github/scripts/check-android-upgrade.sh
+  publish:
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MercadoUSA-1.3.15-Android
+          run-id: ${{ env.SIGNED_RUN }}
+          github-token: ${{ github.token }}
+      - name: Publish the same APK verified in both emulators
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run view "$SIGNED_RUN" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
+          [[ "$sha" == "$SIGNED_SHA"* ]]
+          apk=MercadoUSA-1.3.15.apk
+          unzip -tq "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          gh release create v1.3.15 "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$sha" \
+            --title 'MercadoUSA 1.3.15' --notes 'Catálogo público compartido, fotografías para invitados y rotación global de los 100 paisajes de México y Estados Unidos.'
