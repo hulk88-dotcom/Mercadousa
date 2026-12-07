@@ -1253,7 +1253,7 @@ image_urls: imageUrls, ...coords
               </SafeAreaView>
             </Modal>
             <Modal visible={avatarOpen&&!!user} transparent animationType="slide" onRequestClose={()=>{if(!avatarSaving.current)closeAvatarPicker();}}>
-              <SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:12,paddingVertical:8}}>
+              <SafeAreaProvider style={{flex:1}}><SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:12,paddingVertical:8}}>
                 <View style={{flex:1,backgroundColor:COLORS.white,borderRadius:20,padding:12,minHeight:0,overflow:'hidden'}}>
                   <Text style={{color:COLORS.navy,fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
                   <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:12}}>
@@ -1283,7 +1283,7 @@ image_urls: imageUrls, ...coords
                       <Text style={{fontWeight:'800',textAlign:'center',color:visibleAvatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                     </TouchableOpacity>)}
                   </View>
-                  <ScrollView key={visibleAvatarGroup==='premium'?premiumAvatarGroup:visibleAvatarGroup} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
+                  <ScrollView key={visibleAvatarGroup==='premium'?premiumAvatarGroup:visibleAvatarGroup} style={{flex:1,height:0}} contentContainerStyle={{paddingBottom:20,flexGrow:1}} showsVerticalScrollIndicator={true} nestedScrollEnabled={true} removeClippedSubviews={false}>
                     {visibleAvatarGroup==='premium'&&<View style={{flexDirection:'row',gap:8,marginBottom:12}}>
                       {[
                         ['abstracts',say('Abstractas','Abstracts')],
@@ -1359,7 +1359,7 @@ image_urls: imageUrls, ...coords
                     </View>
                   </View>
                 </View>
-              </SafeAreaView>
+              </SafeAreaView></SafeAreaProvider>
             </Modal>
             <Text style={styles.profileName}>{user?.user_metadata?.display_name || user?.email || t.guest}{benefitRecord?.premium===true&&!previewMode?' 👑':''}</Text>
             {benefitRecord?.premium===true&&!previewMode&&<Text style={{color:'#B8860B',fontWeight:'700'}}>{say('Membresía Premium activa','Active Premium membership')}</Text>}
