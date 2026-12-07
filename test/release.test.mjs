@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 25', () => {
+test('Android keeps the existing package ID and advances to versionCode 26', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.12');
+  assert.equal(expo.version, '1.3.13');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 25);
+  assert.equal(expo.android.versionCode, 26);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -355,4 +355,19 @@ test('Premium profile collections include 50 unique, optimized square images wit
   assert.deepEqual(entries.map(entry => entry[5]).sort(), readdirSync(dir).sort());
   assert.equal(hashes.size, 50);
   assert.ok(totalBytes < 1_200_000, 'Premium images should fit within 1.2 MB');
+});
+
+test('all ten bilingual Bible avatars are bundled and accepted by the public profile sync', () => {
+  const manifest = readFileSync(new URL('../src/data/bibleVerseCards.js', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migrations/20261207023335_profile_photo_verses.sql', import.meta.url), 'utf8');
+  const cards = [...manifest.matchAll(/id: 'bible-([a-z0-9]+)'/g)].map(match => match[1]);
+  assert.equal(new Set(cards).size, 10);
+  for (const card of cards) {
+    assert.ok(sql.includes(`'bible-${card}'`), card);
+    for (const language of ['es', 'en']) {
+      const asset = `bible-verses/${card}-${language}.jpg`;
+      assert.ok(manifest.includes(asset));
+      assert.equal(readFileSync(new URL(`../assets/${asset}`, import.meta.url)).readUInt16BE(), 0xffd8);
+    }
+  }
 });

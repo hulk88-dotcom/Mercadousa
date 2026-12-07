@@ -1,3 +1,5 @@
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { bibleVerseCards } from './src/data/bibleVerseCards';
 import * as Clipboard from 'expo-clipboard';
 import { listingIdFromUrl, publicListingUrl } from './src/lib/publicListings.mjs';
 import LauncherIconSettings, { hasLauncherIcons } from './src/components/LauncherIconSettings';
@@ -561,7 +563,9 @@ const [newPassword, setNewPassword] = useState('');
   const [avatarPreview,setAvatarPreview]=useState(false);
   const [pendingAvatar,setPendingAvatar]=useState(null);
   const [savingPreset,setSavingPreset]=useState(false);
+  const [pendingPersonalPhoto,setPendingPersonalPhoto]=useState(null);
   function closeAvatarPicker() {
+    setPendingPersonalPhoto(null);
     setAvatarOpen(false);
     setPendingAvatar(null);
   }
@@ -569,6 +573,7 @@ const [newPassword, setNewPassword] = useState('');
     setAvatarOpen(false);
     setAvatarPreview(false);
     setPendingAvatar(null);
+    setPendingPersonalPhoto(null);
   },[user?.id]);
   const avatarWindow=useWindowDimensions();
   const resolveChatLook = look => chatColors(look, COLORS);
@@ -618,48 +623,94 @@ const [newPassword, setNewPassword] = useState('');
     loadPeer();const timer=setInterval(loadPeer,10000);
     return()=>{active=false;clearInterval(timer);};
   },[chatPeerId,tab]);
-  async function applyPreset() {
-    if(!user||!canApplyPreset||avatarSaving.current)return;
+  const personalPhoto=pendingPersonalPhoto?.userId===user?.id ? pendingPersonalPhoto : null;
+  async function updateAvatar(metadata) {
+    const {data,error}=await supabase.auth.updateUser({data:metadata});
+    if(error)throw error;
+    if(currentUserId.current===user.id){
+      setUser(data.user);
+      closeAvatarPicker();
+    }
+  }
+  async function saveAvatar({remove=false}={}) {
+    if(!user||avatarSaving.current||(!remove&&!personalPhoto&&!canApplyPreset))return;
     if(previewMode)return Alert.alert(say('Modo de simulación','Preview mode'));
     avatarSaving.current=true;
     setSavingPreset(true);
     try {
-      const {data,error}=await supabase.auth.updateUser({data:{avatar_preset:pendingPreset,avatar_url:null}});
-      if(error)throw error;
-      if(currentUserId.current===user.id){
-        setUser(data.user);
-        closeAvatarPicker();
+      let url=null;
+      if(!remove&&personalPhoto){
+        const photo=await manipulateAsync(personalPhoto.uri,[{resize:{width:768}}],{
+          compress:0.88,format:SaveFormat.JPEG,base64:true,
+        });
+        if(currentUserId.current!==user.id)return;
+        const bucket=supabase.storage.from('Listing-photos');
+        const path=user.id+'/avatar-'+Date.now()+'.jpg';
+        const {error}=await bucket.upload(path,toByteArray(photo.base64).buffer,{contentType:'image/jpeg'});
+        if(error)throw error;
+        url=bucket.getPublicUrl(path).data.publicUrl;
       }
-    } catch(error) {
-      Alert.alert(t.error,say('No se pudo aplicar la foto. Verifica tu conexión o tu membresía Premium e inténtalo de nuevo.','Could not apply the photo. Check your connection or Premium membership and try again.'));
+      if(currentUserId.current!==user.id)return;
+      await updateAvatar({avatar_url:url,avatar_preset:remove||personalPhoto?null:pendingPreset});
+      if(remove&&currentUserId.current===user.id){
+        const bucket=supabase.storage.from('Listing-photos');
+        const folder=user.id+'/';
+        const prefix=bucket.getPublicUrl(folder).data.publicUrl;
+        const previousUrl=user.user_metadata?.avatar_url;
+        const filename=previousUrl?.startsWith(prefix)?previousUrl.slice(prefix.length):null;
+        if(filename&&/^avatar-[0-9]+[.]jpg$/.test(filename)){
+          const {error}=await bucket.remove([folder+filename]);
+          if(error)Alert.alert(t.error,say('La foto se quitó del perfil, pero no se pudo borrar el archivo.',
+            'The photo was removed from your profile, but its file could not be deleted.'));
+        }
+      }
+    } catch {
+      Alert.alert(t.error,say('No se pudo guardar la foto. Verifica tu conexión e inténtalo de nuevo.',
+        'Could not save the photo. Check your connection and try again.'));
     } finally {
       avatarSaving.current=false;
       setSavingPreset(false);
     }
   }
-  async function changeAvatar() {
-    if (!user) return setAuthOpen(true);
-    if (avatarSaving.current) return;
+  async function changeAvatar(camera) {
+    if(!user||avatarSaving.current)return;
+    if(previewMode)return Alert.alert(say('Modo de simulación','Preview mode'));
     avatarSaving.current=true;
     try {
-      const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:ImagePicker.MediaTypeOptions.Images,allowsEditing:false,quality:0.5,base64:true});
-      if(result.canceled || currentUserId.current!==user.id)return;
-      const asset=result.assets?.[0];
-      if(!asset?.base64)throw new Error('No image data');
-      const path=user.id+'/avatar-'+Date.now()+'.jpg';
-      const bytes=toByteArray(asset.base64);
-      const {error}=await supabase.storage.from('Listing-photos').upload(path,bytes.buffer,{contentType:'image/jpeg'});
-      if(error)throw error;
-      const {data}=supabase.storage.from('Listing-photos').getPublicUrl(path);
-      if(currentUserId.current!==user.id)return;
-      const {data:updated,error:authError}=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl,avatar_preset:null}});
-      if(authError)throw authError;
-      if(currentUserId.current===user.id){
-        setUser(updated.user);
-        closeAvatarPicker();
+      if(camera){
+        const permission=await ImagePicker.requestCameraPermissionsAsync();
+        if(!permission.granted){
+          const title=say('Permiso de cámara','Camera permission');
+          const message=say('Permite el acceso a la cámara para tomar una selfie.','Allow camera access to take a selfie.');
+          return Alert.alert(title,message,permission.canAskAgain?undefined:[
+            {text:say('Cancelar','Cancel'),style:'cancel'},
+            {text:say('Abrir ajustes','Open settings'),onPress:()=>Linking.openSettings().catch(()=>Alert.alert(t.error))},
+          ]);
+        }
       }
-    } catch(e){Alert.alert(say('Error de fotografía','Photo error'),e.message);}
-    finally{avatarSaving.current=false;}
+      if(currentUserId.current!==user.id)return;
+      // The system photo picker grants access to the selected photo without broad media permissions.
+      const options={mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:1};
+      const result=camera
+        ? await ImagePicker.launchCameraAsync({...options,cameraType:ImagePicker.CameraType.front})
+        : await ImagePicker.launchImageLibraryAsync(options);
+      const asset=result.assets?.[0];
+      if(!result.canceled&&asset?.uri&&currentUserId.current===user.id){
+        setPendingAvatar(null);
+        setPendingPersonalPhoto({uri:asset.uri,userId:user.id});
+      }
+    } catch {
+      Alert.alert(t.error,say('No se pudo abrir la cámara o la galería.','Could not open the camera or photo library.'));
+    } finally {
+      avatarSaving.current=false;
+    }
+  }
+  function removeAvatar() {
+    Alert.alert(say('Quitar foto','Remove photo'),
+      say('Se restaurará el avatar predeterminado.','Your default avatar will be restored.'),[
+        {text:say('Cancelar','Cancel'),style:'cancel'},
+        {text:say('Quitar foto','Remove photo'),style:'destructive',onPress:()=>saveAvatar({remove:true})},
+      ]);
   }
   async function pickImage() {
     try {
@@ -1201,18 +1252,33 @@ image_urls: imageUrls, ...coords
                 </View>
               </SafeAreaView>
             </Modal>
-            <Modal visible={avatarOpen&&!!user} transparent animationType="slide" onRequestClose={closeAvatarPicker}>
+            <Modal visible={avatarOpen&&!!user} transparent animationType="slide" onRequestClose={()=>{if(!avatarSaving.current)closeAvatarPicker();}}>
               <SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',paddingHorizontal:12,paddingVertical:8}}>
                 <View style={{flex:1,backgroundColor:COLORS.white,borderRadius:20,padding:12,minHeight:0,overflow:'hidden'}}>
                   <Text style={{color:COLORS.navy,fontSize:20,fontWeight:'800',marginBottom:16}}>{say('Elige tu foto','Choose your photo')}</Text>
                   <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:12}}>
                     {[
-                      ['religious',say('Religiosas','Religious')],
-                      ['prayers',say('Oraciones','Prayers')],
+                      ['camera-outline','#6941C6',say('Tomar selfie','Take selfie'),()=>changeAvatar(true),false],
+                      ['images-outline','#175CD3',say('Elegir de la galería','Choose from gallery'),()=>changeAvatar(false),false],
+                      ['trash-outline','#B42318',say('Quitar foto','Remove photo'),removeAvatar,
+                        !user?.user_metadata?.avatar_url&&!user?.user_metadata?.avatar_preset],
+                    ].map(([icon,color,label,action,unavailable])=><TouchableOpacity key={icon}
+                      accessibilityRole="button" disabled={savingPreset||unavailable} onPress={action}
+                      style={{flex:1,minHeight:54,padding:6,gap:4,borderRadius:10,backgroundColor:color,
+                        opacity:unavailable?0.55:1,alignItems:'center',justifyContent:'center'}}>
+                      <ChatIcon name={icon} size={20} color="#fff"/>
+                      <Text style={{color:'#fff',fontWeight:'800',textAlign:'center',fontSize:12}}>{label}</Text>
+                    </TouchableOpacity>)}
+                  </View>
+                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:12}}>
+                    {[
+                      ['religious',say('Imágenes religiosas (20)','Religious images (20)')],
+                      ['verses',say('Versículos bíblicos (10)','Bible verses (10)')],
+                      ['prayers',say('Oraciones (10)','Prayers (10)')],
                       ['landscape',say('Playas y paisajes','Beaches & scenery')],
                       ...(canBrowsePremiumAvatars?[['mexico',say('México Premium','Mexico Premium')],['premium','Premium']]:[]),
                     ].map(([group,label])=><TouchableOpacity key={group} accessibilityRole="tab"
-                      accessibilityState={{selected:visibleAvatarGroup===group}} onPress={()=>{setPendingAvatar(null);setAvatarGroup(group);}}
+                      accessibilityState={{selected:visibleAvatarGroup===group}} disabled={savingPreset} onPress={()=>{setPendingAvatar(null);setPendingPersonalPhoto(null);setAvatarGroup(group);}}
                       style={{flexGrow:1,paddingHorizontal:8,paddingVertical:10,borderRadius:10,backgroundColor:visibleAvatarGroup===group?COLORS.green:COLORS.bg}}>
                       <Text style={{fontWeight:'800',textAlign:'center',color:visibleAvatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                     </TouchableOpacity>)}
@@ -1229,7 +1295,13 @@ image_urls: imageUrls, ...coords
                         <Text style={{fontWeight:'800',textAlign:'center',color:premiumAvatarGroup===group?COLORS.onAccent:COLORS.navy}}>{label}</Text>
                       </TouchableOpacity>)}
                     </View>}
-                    {canApplyPreset?<View style={{flex:1,justifyContent:'center',alignItems:'center',gap:10}}>
+                    {personalPhoto?<View style={{flex:1,alignItems:'center',justifyContent:'center',gap:10}}>
+                      <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text>
+                      <Image source={{uri:personalPhoto.uri}} resizeMode="cover" style={{width:'90%',maxWidth:320,aspectRatio:1,borderRadius:10}}/>
+                      <TouchableOpacity accessibilityRole="button" disabled={savingPreset} onPress={()=>setPendingPersonalPhoto(null)} style={styles.secondaryButton}>
+                        <Text style={styles.secondaryText}>{say('Volver a las imágenes','Back to images')}</Text>
+                      </TouchableOpacity>
+                    </View>:canApplyPreset?<View style={{flex:1,justifyContent:'center',alignItems:'center',gap:10}}>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text>
                       <AvatarArt preset={pendingPreset} language={language} square contain
                         size={Math.min(380,avatarWindow.width-54,Math.max(100,avatarWindow.height-385))}/>
@@ -1244,9 +1316,22 @@ image_urls: imageUrls, ...coords
                       {visibleAvatarGroup==='prayers' && <>
                         <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
                         <AvatarChoices entries={prayerCards} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
-                        <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos','Bible verses')}</Text>
-                        <AvatarChoices entries={versePresets} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
                       </>}
+                      {visibleAvatarGroup==='verses'&&<>
+                        <AvatarChoices entries={bibleVerseCards} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
+                        <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(
+                          say('Fuentes y créditos','Sources and credits'),
+                          say('Traducción al español de la World English Bible (Catholic), de dominio público.',
+                            'World English Bible (Catholic), public domain.')+'\nhttps://ebible.org/find/details.php?id=eng-web-c\n\n'+
+                          bibleVerseCards.map(card=>{
+                            const photo=landscapes.find(item=>item.id===card.landscapeId);
+                            return say(card.es,card.en)+' · '+photo.author+' · '+photo.license+'\n'+
+                              say('Recortada y con texto añadido','Cropped with text added')+'\n'+photo.source+'\n'+photo.licenseUrl;
+                          }).join('\n\n'))}>
+                          <Text style={styles.muted}>{say('Fuentes y créditos','Sources and credits')}</Text>
+                        </TouchableOpacity>
+                      </>}
+
                       {visibleAvatarGroup==='mexico' && <>
                         <AvatarChoices entries={mexicoAvatarPresets} onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>
                         {mexicoPhotos.map(photo=><TouchableOpacity key={photo.id} accessibilityRole="link" onPress={()=>Linking.openURL(photo.source).catch(()=>Alert.alert(t.error))} style={{paddingVertical:8}}>
@@ -1258,17 +1343,18 @@ image_urls: imageUrls, ...coords
                         <TouchableOpacity style={{padding:12,alignItems:'center'}} onPress={()=>Alert.alert(say('Créditos de fotografías','Photo credits'),landscapes.map(p=>say(p.es,p.en)+'\n'+p.author+'\n'+p.license+' · '+say('Redimensionada','Resized')+'\n'+p.source+'\n'+p.licenseUrl).join('\n\n'))}>
                           <Text style={{color:COLORS.muted,fontSize:12}}>{say('Créditos de fotografías','Photo credits')}</Text>
                         </TouchableOpacity>
+                        <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Versículos clásicos','Classic verses')}</Text>
+                        <AvatarChoices entries={versePresets} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
                       </>}
                     </>}
                   </ScrollView>
                   <View style={{paddingTop:8,borderTopWidth:1,borderTopColor:COLORS.line}}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:!canApplyPreset||savingPreset,busy:savingPreset}}
-                      disabled={!canApplyPreset||savingPreset} onPress={applyPreset}
-                      style={[styles.primaryButton,{marginTop:0,opacity:canApplyPreset&&!savingPreset?1:0.55}]}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:(!canApplyPreset&&!personalPhoto)||savingPreset,busy:savingPreset}}
+                      disabled={(!canApplyPreset&&!personalPhoto)||savingPreset} onPress={()=>saveAvatar()}
+                      style={[styles.primaryButton,{marginTop:0,opacity:(canApplyPreset||personalPhoto)&&!savingPreset?1:0.55}]}>
                       <Text style={styles.primaryText}>{savingPreset?say('Guardando…','Saving…'):say('Aplicar foto de perfil','Apply profile photo')}</Text>
                     </TouchableOpacity>
                     <View style={{flexDirection:'row',justifyContent:'space-around',flexWrap:'wrap'}}>
-                      <TouchableOpacity accessibilityRole="button" style={{padding:10}} disabled={savingPreset} onPress={changeAvatar}><Text style={styles.secondaryText}>{say('Subir foto personal','Upload personal photo')}</Text></TouchableOpacity>
                       <TouchableOpacity accessibilityRole="button" disabled={savingPreset} onPress={closeAvatarPicker} style={{padding:10}}><Text style={{color:COLORS.navy}}>{say('Cancelar','Cancel')}</Text></TouchableOpacity>
                     </View>
                   </View>
@@ -1759,7 +1845,10 @@ function AvatarChoices({entries,onChoose,language,compact=false,selected}) {
 function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
   const { COLORS, styles } = useContext(AppThemeContext);
   const id=preset||user?.user_metadata?.avatar_preset;
-  const image=religiousImages.find(entry=>entry.id===id)?.image
+  const verse=bibleVerseCards.find(entry=>entry.id===id);
+  const verseLanguage=language==='es'?'es':'en';
+  const image=verse?.art[verseLanguage]
+    ?? religiousImages.find(entry=>entry.id===id)?.image
     ?? landscapePresets.find(entry=>entry.id===id)?.image
     ?? mexicoAvatarPresets.find(entry=>entry.id===id)?.image
     ?? premiumProfileImages.get(id);
@@ -1772,7 +1861,7 @@ function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
   return <View style={{...dimensions,borderRadius:square?5:size/2,backgroundColor:COLORS.light?COLORS.white:'#eee',borderWidth:1,
     borderColor:square?COLORS.green:'#888',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
     {xml ? <SvgXml xml={xml} width={size} height={size}/> :
-      source ? <Image source={source} resizeMode={contain?'contain':'cover'} style={dimensions}/> :
+      source ? <Image source={source} accessibilityLabel={verse?.[verseLanguage+'Text']} resizeMode={contain?'contain':'cover'} style={dimensions}/> :
       <Ionicons name="person" size={size*.5} color={COLORS.light?COLORS.green:'#333'}/>}
   </View>;
 }

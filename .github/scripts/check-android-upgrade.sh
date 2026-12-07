@@ -10,12 +10,12 @@ installed_version() {
     END { exit !(code_ok && name_ok) }'
 }
 
-adb install "$RUNNER_TEMP/MercadoUSA-1.3.11.apk"
-installed_version 24 1.3.11
+adb install "$RUNNER_TEMP/MercadoUSA-1.3.12.apk"
+installed_version 25 1.3.12
 first_install=$(adb shell dumpsys package "$package" | sed -n 's/^[[:space:]]*firstInstallTime=//p')
 
-adb install -r "$RUNNER_TEMP/MercadoUSA-1.3.12.apk"
-installed_version 25 1.3.12
+adb install -r "$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
+installed_version 26 1.3.13
 [[ -n "$first_install" && "$first_install" == "$(adb shell dumpsys package "$package" | sed -n 's/^[[:space:]]*firstInstallTime=//p')" ]]
 
 adb shell pm verify-app-links --re-verify "$package"
