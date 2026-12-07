@@ -11,6 +11,7 @@ const defaults = readMexicoTheme(null, sceneryPhotos);
 export function useSceneryPreferences(accountId) {
   const [saved, setSaved] = useState(null);
   const [policy, setPolicy] = useState(null);
+  const [globalRotation, setGlobalRotation] = useState(true);
   const currentAccount = useRef(accountId);
   currentAccount.current = accountId;
   const key = accountId ? storageKey + '.' + accountId : storageKey;
@@ -44,6 +45,7 @@ export function useSceneryPreferences(accountId) {
           supabase.from('scenery_global_rotation').select('enabled').eq('singleton',true).single(),
           accountId ? supabase.from('scenery_account_rotation').select('enabled').eq('user_id',accountId).maybeSingle() : null,
         ]);
+        if (active && !global.error) setGlobalRotation(global.data.enabled);
         if (active && !global.error && !account?.error) {
           setPolicy({key, enabled:global.data.enabled && account?.data?.enabled !== false});
         }
@@ -73,6 +75,7 @@ export function useSceneryPreferences(accountId) {
 
   return {
     preferences: saved?.key === key ? saved.preferences : defaults,
+    globalRotation,
     rotationAllowed: policy?.key === key && policy.enabled,
     savePreferences,
   };

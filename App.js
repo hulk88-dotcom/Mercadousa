@@ -12,7 +12,7 @@ import { sceneryPhotos } from './src/data/sceneryPhotos';
 import { useSceneryPreferences } from './src/lib/sceneryPreferences';
 import { mexicoPhotos } from './src/data/mexicoPhotos';
 import { premiumAbstracts, premiumAvatars, premiumProfileImages } from './src/data/premiumProfileImages';
-import { accentText, mexicoPhoto, photosForCountry } from './src/data/mexicoTheme.mjs';
+import { accentText, mexicoPhoto, photosForCountry, sharedSceneryPhoto } from './src/data/mexicoTheme.mjs';
 import { toByteArray } from 'base64-js';
 import { openCheckout } from './src/lib/marketplacePayments';
 import { APP_THEME_GROUPS, themes } from './src/data/themes.mjs';
@@ -30,7 +30,7 @@ function Ionicons({name,size=22,color='#D4AF37'}) {
 const glyphs={'home-outline':'⌂','heart-outline':'♡','heart':'♥','person-outline':'♙','person':'♙','add':'+','chatbubble-ellipses-outline':'☏','search':'⌕','close-circle':'×','close':'×','location-outline':'⌖','arrow-back':'‹','people-outline':'♧','image-outline':'▧','send':'➤'};
 return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:size+5,textAlign:'center',fontWeight:'600'}}>{glyphs[name]||'•'}</Text>;
 }
-import { supabase, isSupabaseConfigured } from './src/lib/supabase';
+import { supabase, isSupabaseConfigured, activeCatalog } from './src/lib/supabase';
 import { isPremiumLanguage, localize, messagesFor, premiumLanguages } from './src/i18n/premium';
 import CompactMap, { hasCoordinates } from './src/components/CompactMap';
 import { seedListings } from './src/data/seedListings';
@@ -139,12 +139,10 @@ function Marketplace() {
   const isOwner=benefitRecord?.owner===true;
   const previewMode=isOwner&&preview?.userId===signedInUser?.id?preview?.mode:null;
   const user=accountUser(signedInUser,previewMode);
-  const {preferences:scenery,rotationAllowed,savePreferences} = useSceneryPreferences(user?.id);
+  const {preferences:scenery,rotationAllowed,globalRotation,savePreferences} = useSceneryPreferences(user?.id);
   const period = useSceneryPeriod();
-  const activeMexicoPhoto = scenery.enabled ? mexicoPhoto(sceneryPhotos,scenery,period,rotationAllowed) : null;
   const [sceneryOpen,setSceneryOpen] = useState(false);
   const [sceneryViewer,setSceneryViewer] = useState(null);
-  const [guestSceneryCountry,setGuestSceneryCountry] = useState(null);
   useEffect(()=>setSceneryAccent(scenery.color),[scenery.color,setSceneryAccent]);
   useEffect(()=>{setSceneryOpen(false);setSceneryViewer(null);},[user?.id]);
   const benefits=previewMode
@@ -195,6 +193,8 @@ function Marketplace() {
   const [sellerId, setSellerId] = useState(null);
   const [accountTab, setTab] = useState('home');
   const tab = user ? accountTab : 'home';
+  const activeMexicoPhoto = tab === 'home' ? sharedSceneryPhoto(sceneryPhotos, period, globalRotation) :
+    scenery.enabled ? mexicoPhoto(sceneryPhotos,scenery,period,rotationAllowed) : null;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [homeMap,setHomeMap]=useState(false);
@@ -785,8 +785,7 @@ const [newPassword, setNewPassword] = useState('');
     const id = listingIdFromUrl(url);
     if (id) {
       try {
-        const { data, error } = await supabase.from('listings').select('*')
-          .eq('id', id).eq('status', 'active').maybeSingle();
+        const { data, error } = await activeCatalog().eq('id', id).maybeSingle();
         if (error) throw error;
         if (!data) {
           Alert.alert('MercadoUSA', 'Publicación no disponible / Listing unavailable');
@@ -848,10 +847,7 @@ const [newPassword, setNewPassword] = useState('');
 
     let active = true;
     async function loadListings() {
-      const { data, error } = await supabase
-        .from('listings')
-        .select('*')
-        .eq('status', 'active')
+      const { data, error } = await activeCatalog()
         .order('created_at', { ascending: false });
 
       if (!active) return;
@@ -999,10 +995,7 @@ image_urls: imageUrls, ...coords
   }
 
   function openCreateListing(initialCategory = 'Other') {
-    if (!user) {
-      setAuthOpen(true);
-      return;
-    }
+    if (!user) return requestAccount();
     setEditing(null);
     ++locationRequest.current;setLocatingListing(false);
     setAutomaticLocation(null);
@@ -1123,25 +1116,6 @@ image_urls: imageUrls, ...coords
       </View>
     </View>
   );
-  const ListingCard = ({ item }) => (
-    <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} activeOpacity={0.9}>
-      <View>
-        <ProductPhoto uri={item.image_urls?.[0] || item.image} style={styles.productImage} label={say("Sin fotografía","No photo")} />
-        {canShare(item) && <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.heart,{right:45}]} onPress={() => setSharing(item)}>
-          <ChatIcon name="share-social-outline" size={20} color={COLORS.green}/>
-        </TouchableOpacity>}
-        {user&&<TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
-          <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
-        </TouchableOpacity>}
-      </View>
-      <View style={styles.cardInfo}>
-        <Text style={styles.price}>{(Number(item.price)===0?say('GRATIS','FREE'):money(item.price))}</Text>
-        {isFeatured(item)&&<Text style={{color:COLORS.green,fontSize:11,fontWeight:'800'}}>{say('Destacado','Featured')}</Text>}
-        <Text style={styles.productTitle} numberOfLines={2}>{item.title}</Text>
-        <Text style={styles.location}><Ionicons name="location-outline" size={12}/> {item.city}, {item.state}</Text>
-      </View>
-    </TouchableOpacity>
-  );
 
   return (
     <SafeAreaView style={[styles.safe,fullChat&&{backgroundColor:chatAppearance.background}]}>
@@ -1152,14 +1126,10 @@ image_urls: imageUrls, ...coords
         : <CountryArt id={themeId} height={tab==='home'?72:tab==='profile'?60:44} section={tab}/>)}
       {user&&sceneryOpen&&!profilePage&&<MexicoTheme key={user?.id||'guest'} preferences={scenery} onApply={savePreferences}
         rotationAllowed={rotationAllowed} onClose={()=>setSceneryOpen(false)} colors={COLORS} say={say}/>}
-      {sceneryViewer&&<SceneryViewer initialPhoto={sceneryViewer} photos={photosForCountry(sceneryPhotos,scenery.country)}
-        say={say} onClose={()=>setSceneryViewer(null)} onPin={user ? photo=>{
+      {sceneryViewer&&<SceneryViewer initialPhoto={sceneryViewer} photos={tab === 'home' ? sceneryPhotos : photosForCountry(sceneryPhotos,scenery.country)}
+        say={say} onClose={()=>setSceneryViewer(null)} onPin={user && tab !== 'home' ? photo=>{
           savePreferences({...scenery,mode:'pinned',photoId:photo.id}).catch(error=>Alert.alert(t.error,error.message));
         } : undefined}/>}
-      {!user&&guestSceneryCountry&&<SceneryViewer
-        initialPhoto={photosForCountry(sceneryPhotos,guestSceneryCountry)[0]}
-        photos={photosForCountry(sceneryPhotos,guestSceneryCountry)}
-        say={say} onClose={()=>setGuestSceneryCountry(null)}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
@@ -1580,12 +1550,6 @@ image_urls: imageUrls, ...coords
           {tab === 'home' && <>
             <Text style={styles.heroTitle}>{t.hero}</Text>
             <Text style={styles.heroSub}>{t.heroSub}</Text>
-            {!user&&<View style={{flexDirection:'row',gap:8,marginBottom:10}}>
-              {[['mx',say('Paisajes de México','Mexico landscapes')],['us',say('Paisajes de EE. UU.','U.S. landscapes')]].map(([country,label])=>
-                <TouchableOpacity key={country} accessibilityRole="button" style={[styles.categoryPill,{flex:1,alignItems:'center'}]} onPress={()=>setGuestSceneryCountry(country)}>
-                  <Text style={styles.categoryText}>{label}</Text>
-                </TouchableOpacity>)}
-            </View>}
             {previewMode==='guest'&&<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>Alert.alert(say('Volver a Premium','Return to Premium'),say('Regresa a tu cuenta real y recupera sus beneficios. No se realizará ningún cobro.','Return to your actual account and restore its benefits. No charge will be made.'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Confirmar','Confirm'),onPress:()=>setPreview(null)}])}>
               <Text style={styles.secondaryText}>{say('Salir de la simulación','Exit preview')}</Text>
             </TouchableOpacity>}
@@ -1619,7 +1583,7 @@ image_urls: imageUrls, ...coords
             <Text style={styles.count}>{visibleListings.length} {t.items}</Text>
           </View>
           <View style={styles.grid}>
-            {visibleListings.map(item => <View key={item.id} style={styles.gridItem}><ListingCard item={item}/></View>)}
+            {visibleListings.map(item => <View key={item.id} style={styles.gridItem}><ListingCard {...{item, user, favorites, say, canShare, setSelected, setSharing, toggleFavorite}}/></View>)}
           </View>
           {visibleListings.length === 0 && <Text style={styles.empty}>{t.noResults}</Text>}
           {/* Reserved banner only; no ad requests until a provider is configured. */}
@@ -1628,10 +1592,10 @@ image_urls: imageUrls, ...coords
       
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
-        {user&&<><Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
+        <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):requestAccount()}/>
   <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color={COLORS.onAccent}/></TouchableOpacity>
-        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => user?setTab('messages'):setAuthOpen(true)}/>
-        <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/></>}
+        <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => user?setTab('messages'):requestAccount()}/>
+        <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => user?setTab('profile'):requestAccount()}/>
       </View>}
 
       <Modal visible={!!user&&publishNotice!==null} transparent animationType="fade" onRequestClose={()=>setPublishNotice(null)}>
@@ -2221,8 +2185,51 @@ function OwnListings({user,status,say,onSelect}) {
     <Text style={{color:COLORS.muted,fontSize:24}}>›</Text>
   </TouchableOpacity>)}</View>;
 }
-function ProductPhoto({uri,style,resizeMode='cover',label}) {
-  const { COLORS, styles } = useContext(AppThemeContext); const [failed,setFailed]=useState(false); useEffect(()=>setFailed(false),[uri]); return uri && !failed ? <Image source={{uri}} style={style} resizeMode={resizeMode} onError={()=>setFailed(true)}/> : <View style={[style,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={32} color={COLORS.green}/><Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text></View>; }
+function ListingCard({item, user, favorites, say, canShare, setSelected, setSharing, toggleFavorite}) {
+  const {COLORS, styles} = useContext(AppThemeContext);
+  return (
+    <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} activeOpacity={0.9}>
+      <View>
+        <ProductPhoto uri={item.image_urls?.[0] || item.image} style={styles.productImage} label={say("Sin fotografía","No photo")} />
+        {canShare(item) && <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.heart,{right:45}]} onPress={() => setSharing(item)}>
+          <ChatIcon name="share-social-outline" size={20} color={COLORS.green}/>
+        </TouchableOpacity>}
+        {user&&<TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
+          <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
+        </TouchableOpacity>}
+      </View>
+      <View style={styles.cardInfo}>
+        <Text style={styles.price}>{(Number(item.price)===0?say('GRATIS','FREE'):money(item.price))}</Text>
+        {isFeatured(item)&&<Text style={{color:COLORS.green,fontSize:11,fontWeight:'800'}}>{say('Destacado','Featured')}</Text>}
+        <Text style={styles.productTitle} numberOfLines={2}>{item.title}</Text>
+        <Text style={styles.location}><Ionicons name="location-outline" size={12}/> {item.city}, {item.state}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function ProductPhoto({uri, style, resizeMode='cover', label}) {
+  return <RemoteProductPhoto key={uri} uri={typeof uri === 'string' ? uri.trim() : ''}
+    {...{style, resizeMode, label}}/>;
+}
+
+function RemoteProductPhoto({uri, style, resizeMode, label}) {
+  const {COLORS} = useContext(AppThemeContext);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useRef(null);
+  useEffect(() => () => clearTimeout(retry.current), []);
+  if (!uri || attempt > 2) {
+    return <View style={[style,{alignItems:'center',justifyContent:'center'}]}>
+      <Ionicons name="image-outline" size={32} color={COLORS.green}/>
+      <Text style={{color:COLORS.muted,fontSize:11,marginTop:6}}>{label}</Text>
+    </View>;
+  }
+  return <Image key={attempt} source={{uri}} style={style} resizeMode={resizeMode}
+    resizeMethod="resize" onError={() => {
+      clearTimeout(retry.current);
+      retry.current = setTimeout(() => setAttempt(attempt + 1), 400 * (attempt + 1));
+    }}/>;
+}
 function Tab({icon,label,active,onPress}) {
   const { COLORS, styles } = useContext(AppThemeContext);
   return <TouchableOpacity style={styles.tab} onPress={onPress}><Ionicons name={icon} size={21} color={active ? COLORS.green : COLORS.muted}/><Text style={[styles.tabLabel,active&&{color:COLORS.green}]}>{label}</Text></TouchableOpacity>;

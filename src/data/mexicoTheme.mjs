@@ -37,6 +37,10 @@ export function mexicoPhoto(photos, preferences, period, rotationAllowed = true)
   return available[((period % available.length) + available.length) % available.length];
 }
 
+export function sharedSceneryPhoto(photos, period, enabled) {
+  return enabled ? photos[period % photos.length] : photos[0];
+}
+
 export function accentText(hex) {
   const [red, green, blue] = hex.slice(1).match(/../g).map(channel => {
     const value = parseInt(channel, 16) / 255;

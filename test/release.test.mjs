@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 27', () => {
+test('Android keeps the existing package ID and advances to versionCode 28', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.14');
+  assert.equal(expo.version, '1.3.15');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 27);
+  assert.equal(expo.android.versionCode, 28);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -191,6 +191,16 @@ test('Mexico Premium includes 50 unique licensed photographs and offline assets'
     assert.equal(image.readUInt16BE(), 0xffd8);
     assert.ok(image.length <= 220 * 1024);
   }
+});
+
+test('the shared home rotates through the combined catalog and honors the global switch', async () => {
+  const {sharedSceneryPhoto} = await import('../src/data/mexicoTheme.mjs');
+  const photos = Array.from({length:100}, (_, id) => ({id, country:id % 2 ? 'us' : 'mx'}));
+  const cycle = Array.from({length:100}, (_, index) => sharedSceneryPhoto(photos, 990 + index, true));
+  assert.equal(new Set(cycle.map(photo => photo.id)).size, 100);
+  assert.equal(sharedSceneryPhoto(photos, 1090, true), cycle[0]);
+  assert.equal(sharedSceneryPhoto(photos, 990, false), photos[0]);
+  assert.equal(sharedSceneryPhoto(photos, 991, false), photos[0]);
 });
 
 test('each category has an optimized offline photograph with attribution', () => {

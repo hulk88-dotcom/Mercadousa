@@ -37,7 +37,7 @@ export function MexicoPhotoBanner({photo, colors, say, onOpen, height = 65}) {
   if (!photo) return null;
   return (
     <View style={[ui.banner, {height, backgroundColor: colors.white}]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={say(photo.es||photo.place,photo.en||photo.place)} onPress={onOpen} style={ui.bannerImage}>
+      <Pressable testID="home-scenery" accessibilityRole="button" accessibilityLabel={say(photo.es||photo.place,photo.en||photo.place)} onPress={onOpen} style={ui.bannerImage}>
         <Image source={photo.image} style={ui.bannerImage} resizeMode="cover" resizeMethod="resize"/>
       </Pressable>
       <Pressable accessibilityRole="link" accessibilityLabel={say('Créditos de la fotografía', 'Photo credits') + ' · ' + photo.place} onPress={() => openLink(photo.source)} style={ui.bannerCredit}>

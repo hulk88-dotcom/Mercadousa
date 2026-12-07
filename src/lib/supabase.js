@@ -19,3 +19,14 @@ export const supabase = createClient(
     }
   }
 );
+
+// Use the same active catalog for every account and for signed-out app links.
+export function activeCatalog() {
+  return publicSupabase.from('listings')
+    .select('*')
+    .eq('status', 'active');
+}
+
+const publicSupabase = createClient(supabaseUrl, supabaseKey, {
+  auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+});
