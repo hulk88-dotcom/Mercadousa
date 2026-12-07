@@ -60,6 +60,7 @@ tap '^50 mi$'
 tap '^(Ampliar mapa|Expand map)$'
 wait_for '^(Salir de pantalla completa|Exit full screen)$' >/dev/null
 tap '^(Aplicar|Apply)$'
+wait_for '⌖ (Ubicación|Location) · 50 mi' >/dev/null
 restart
 tap '⌖ (Ubicación|Location) · 50 mi'
 wait_for 'New York.*10001' >/dev/null
@@ -75,6 +76,7 @@ done
 wait_for '^(Ubicación actual|Current location)$' >/dev/null
 tap '^5 mi$'
 tap '^(Aplicar|Apply)$'
+wait_for '⌖ (Ubicación|Location) · 5 mi' >/dev/null
 restart
 tap '⌖ (Ubicación|Location) · 5 mi'
 wait_for '^(Ubicación actual|Current location)$' >/dev/null
