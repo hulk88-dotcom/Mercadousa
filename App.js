@@ -32,7 +32,8 @@ return <Text accessibilityElementsHidden style={{fontSize:size,color,lineHeight:
 }
 import { supabase, isSupabaseConfigured, activeCatalog } from './src/lib/supabase';
 import { isPremiumLanguage, localize, messagesFor, premiumLanguages } from './src/i18n/premium';
-import CompactMap, { hasCoordinates } from './src/components/CompactMap';
+import LocationEditor from './src/components/LocationEditor';
+import { DEFAULT_RADIUS, LOCATION_STORAGE_KEY, hasCoordinates, insideSearchRadius, miles, readSearchLocation } from './src/lib/location.mjs';
 import { seedListings } from './src/data/seedListings';
 import * as ImagePicker from 'expo-image-picker';
 import { landscapes } from './src/data/landscapes';
@@ -197,14 +198,8 @@ function Marketplace() {
     scenery.enabled ? mexicoPhoto(sceneryPhotos,scenery,period,rotationAllowed) : null;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
-  const [homeMap,setHomeMap]=useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
-  const [mapZipDraft,setMapZipDraft]=useState('');
-  const [mapOriginDraft,setMapOriginDraft]=useState(null);
-  const [mapRadiusDraft,setMapRadiusDraft]=useState('25');
-  const [mapSuggested,setMapSuggested]=useState(false);
-  const [mapTrackWidth,setMapTrackWidth]=useState(1);
-  const openMapEditor=()=>{setMapZipDraft(origin?.zip||zip);setMapOriginDraft(origin);setMapRadiusDraft(String(radius));setMapSuggested(false);setExpandedMap(true);};
+  const openMapEditor=()=>setExpandedMap(true);
   const [allCategories,setAllCategories]=useState(false);
   const [showCategoryCredits, setShowCategoryCredits] = useState(false);
   const [favorites, setFavorites] = useState([]);
@@ -291,10 +286,32 @@ function Marketplace() {
   const [draft,setDraft]=useState('');
   const [editing,setEditing]=useState(null);
   const [zip,setZip]=useState('');
-  const [origin,setOrigin]=useState(null);
-  const [radius,setRadius]=useState(25);
+  const [searchLocation,setSearchLocation]=useState({origin:null,radius:DEFAULT_RADIUS});
+  const {origin,radius}=searchLocation;
+  const locationEdited=useRef(false);
+  const locationWrites=useRef(Promise.resolve());
   const [locating,setLocating]=useState(false);
-  const [mapDragging,setMapDragging]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    AsyncStorage.getItem(LOCATION_STORAGE_KEY).then(raw=>{
+      if (!active || locationEdited.current || !raw) return;
+      const saved=readSearchLocation(raw);
+      setSearchLocation(saved);
+      setZip(saved.origin?.zip || '');
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
+  function saveSearchLocation(next) {
+    locationEdited.current=true;
+    setSearchLocation(next);
+    const write=locationWrites.current.catch(()=>{}).then(()=>
+      AsyncStorage.setItem(LOCATION_STORAGE_KEY,JSON.stringify(next)));
+    locationWrites.current=write;
+    return write;
+  }
+  function updateSearchLocation(next) {
+    saveSearchLocation(next).catch(()=>Alert.alert(say('No se guardó la ubicación','Location could not be saved')));
+  }
   const [listingZip,setListingZip]=useState('');
   const [listingLocationOpen,setListingLocationOpen]=useState(false);
   const [automaticLocation,setAutomaticLocation]=useState(null);
@@ -358,14 +375,13 @@ function Marketplace() {
     setLocating(true);
     try {
       const coordinates = await locate(code);
-      setOrigin({ ...coordinates, zip: code });
+      await saveSearchLocation({origin:{...coordinates,zip:code},radius});
     } catch (error) {
       Alert.alert(t.error, error.message);
     } finally {
       setLocating(false);
     }
   }
-  function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
   async function loadThreads() {
     if (!user) return;
     const {data,error} = await supabase.from('conversations').select(conversationFields)
@@ -875,7 +891,7 @@ const [newPassword, setNewPassword] = useState('');
     const matchesQuery = (item.title + ' ' + item.city + ' ' + item.state + ' ' + item.category).toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'All' || item.category === category;
     const matchesTab = tab !== 'favorites' || favorites.includes(item.id);
-    return matchesQuery && matchesCategory && matchesTab && (!origin || (hasCoordinates(item) && miles(origin,item)<=radius));
+    return matchesQuery && matchesCategory && matchesTab && insideSearchRadius(origin,item,radius);
   }), Date.now()), [listings, query, category, tab, favorites, origin, radius, featuredClock]);
 
   const toggleFavorite = async id => { if(!user){setSelected(null);setAuthOpen(true);return;}const exists=favorites.includes(id);const r=exists?await supabase.from('favorites').delete().eq('user_id',user.id).eq('listing_id',id):await supabase.from('favorites').insert({user_id:user.id,listing_id:id});if(r.error)return Alert.alert('Error',r.error.message);setFavorites(prev=>exists?prev.filter(x=>x!==id):[...prev,id]);};
@@ -982,7 +998,7 @@ image_urls: imageUrls, ...coords
     setPhoto([]);
     setCreateOpen(false);
     setTab('home');
-    setCategory('All');setQuery('');setOrigin(null);setHomeMap(false);setAllCategories(false);
+    setCategory('All');setQuery('');setAllCategories(false);
     setPublishNotice(editing?'edited':'published');
   }
 
@@ -1025,14 +1041,14 @@ image_urls: imageUrls, ...coords
       <View style={styles.distanceOptions}>
         {[1,5,10,25,50,100].map(n=>(
           <TouchableOpacity key={n} style={[styles.categoryPill,styles.distancePill,radius===n&&styles.categoryActive]}
-            accessibilityRole="button" accessibilityState={{selected:radius===n}} onPress={()=>setRadius(n)}>
+            accessibilityRole="button" accessibilityState={{selected:radius===n}} onPress={()=>updateSearchLocation({origin,radius:n})}>
             <Text style={[styles.categoryText,radius===n&&styles.categoryTextActive]}>{n} mi</Text>
           </TouchableOpacity>
         ))}
       </View>
       {origin && <View style={styles.locationRow}>
-        <Text style={styles.muted}>ZIP {origin.zip} · {radius} mi</Text>
-        <TouchableOpacity style={styles.clearLocation} accessibilityRole="button" disabled={locating} onPress={()=>setOrigin(null)}>
+        <Text style={styles.muted}>{origin.zip ? 'ZIP '+origin.zip : say('Ubicación actual','Current location')} · {radius} mi</Text>
+        <TouchableOpacity style={styles.clearLocation} accessibilityRole="button" disabled={locating} onPress={()=>updateSearchLocation({origin:null,radius})}>
           <Text style={styles.secondaryText}>{say('Quitar filtro','Clear filter')}</Text>
         </TouchableOpacity>
       </View>}
@@ -1544,7 +1560,7 @@ image_urls: imageUrls, ...coords
           <Text style={styles.smallNote}>{t.demoFootnote}</Text>
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" scrollEnabled={!mapDragging}>
+        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           {tab === 'home' && <>
             <Text style={styles.heroTitle}>{t.hero}</Text>
             <Text style={styles.heroSub}>{t.heroSub}</Text>
@@ -1558,7 +1574,7 @@ image_urls: imageUrls, ...coords
               {query.length > 0 && <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={18} color={COLORS.muted}/></TouchableOpacity>}
             </View>
             <View style={{flexDirection:'row',gap:8,marginTop:10}}>
-              <TouchableOpacity accessibilityRole="button" style={[styles.categoryPill,{flex:1,alignItems:'center',padding:10}]} onPress={()=>{setMapDragging(false);openMapEditor();}}><Text style={styles.categoryText}>⌖ {say('Ubicación','Location')} · {radius} mi</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={[styles.categoryPill,{flex:1,alignItems:'center',padding:10}]} onPress={openMapEditor}><Text style={styles.categoryText}>⌖ {say('Ubicación','Location')} · {radius} mi</Text></TouchableOpacity>
               <TouchableOpacity style={[styles.categoryPill,{flex:1,alignItems:'center',padding:10}]} onPress={()=>setAllCategories(v=>!v)}><Text style={styles.categoryText}>{allCategories?say('Ocultar categorías','Hide categories'):say('Ver todas las categorías','All categories')}</Text></TouchableOpacity>
             </View>
 
@@ -1702,17 +1718,12 @@ image_urls: imageUrls, ...coords
         </SafeAreaView></SafeAreaProvider>
       </Modal>
 
-      <Modal visible={expandedMap} animationType="slide" onRequestClose={()=>setExpandedMap(false)}>
-      <SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:COLORS.bg,paddingHorizontal:12,paddingBottom:8}}>
-      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:8}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Cerrar','Close')} onPress={()=>setExpandedMap(false)} style={{padding:10}}><Text style={{color:COLORS.green,fontSize:26}}>×</Text></TouchableOpacity><Text style={styles.sectionTitle}>{say('Ubicación','Location')}</Text><View style={{width:40}}/></View>
-      <View style={{flexDirection:'row',gap:8,alignItems:'center',marginBottom:10}}><TextInput value={mapZipDraft} onChangeText={v=>setMapZipDraft(v.replace(/\D/g,'').slice(0,5))} keyboardType="number-pad" placeholder={say('Código postal de EE. UU.','US ZIP code')} placeholderTextColor={COLORS.muted} style={[styles.fieldInput,{flex:1,marginBottom:0}]}/><TouchableOpacity style={styles.primaryButton} onPress={async()=>{try{const point=await locate(mapZipDraft);setMapOriginDraft({...point,zip:mapZipDraft});Keyboard.dismiss();}catch(e){Alert.alert(t.error,e.message);}}}><Text style={styles.primaryText}>{say('Buscar','Search')}</Text></TouchableOpacity></View>
-      {mapOriginDraft&&<Text style={[styles.muted,{marginBottom:6}]}>{[mapOriginDraft.city,mapOriginDraft.state,mapOriginDraft.zip].filter(Boolean).join(' · ')}</Text>}
-      <CompactMap colors={COLORS} expanded key={mapOriginDraft?.zip||'usa'} origin={mapOriginDraft} radius={mapSuggested?25:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))} listings={listings.filter(item=>hasCoordinates(item)&&(!mapOriginDraft||miles(mapOriginDraft,item)<=(mapSuggested?25:Number(mapRadiusDraft)||1)))} onSelect={item=>{setExpandedMap(false);setSelected(item);}} onDrag={()=>{}} say={say}/>
-      <View style={{gap:8,paddingTop:10}}>
-      {[[true,say('Radio local recomendado','Suggested local radius'),say('Buscar dentro de 25 millas','Search within 25 miles')],[false,say('Radio personalizado','Custom local radius'),say('Elige de 1 a 100 millas','Choose from 1 to 100 miles')]].map(([value,label,desc])=><TouchableOpacity key={String(value)} accessibilityRole="radio" accessibilityState={{checked:mapSuggested===value}} onPress={()=>setMapSuggested(value)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:5}}><View style={{flex:1}}><Text style={{color:COLORS.navy,fontWeight:'700',fontSize:16}}>{label}</Text><Text style={styles.muted}>{desc}</Text></View><Text style={{color:COLORS.green,fontSize:24}}>{mapSuggested===value?'◉':'○'}</Text></TouchableOpacity>)}
-      {!mapSuggested&&<><View accessible accessibilityRole="adjustable" accessibilityLabel={say('Millas','Miles')} accessibilityValue={{min:1,max:100,now:Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))}} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>setMapRadiusDraft(v=>String(Math.max(1,Math.min(100,(Number(v)||1)+(e.nativeEvent.actionName==='increment'?1:-1)))))} onLayout={e=>setMapTrackWidth(e.nativeEvent.layout.width)} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={e=>setMapRadiusDraft(String(Math.max(1,Math.min(100,Math.round(1+99*e.nativeEvent.locationX/mapTrackWidth)))))} onResponderMove={e=>setMapRadiusDraft(String(Math.max(1,Math.min(100,Math.round(1+99*e.nativeEvent.locationX/mapTrackWidth)))))} style={{height:36,justifyContent:'center'}}><View pointerEvents="none" style={{height:5,backgroundColor:COLORS.line,borderRadius:3}}><View style={{width:((Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))-1)/99*100)+'%',height:5,backgroundColor:COLORS.green}}/></View><View pointerEvents="none" style={{position:'absolute',left:Math.max(0,(mapTrackWidth-22)*(Math.max(1,Math.min(100,Number(mapRadiusDraft)||1))-1)/99),width:22,height:22,borderRadius:11,backgroundColor:COLORS.green}}/></View><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={styles.muted}>1 mi</Text><Text style={styles.muted}>100 mi</Text></View><TextInput value={mapRadiusDraft} onChangeText={v=>setMapRadiusDraft(v.replace(/\D/g,'').slice(0,3))} keyboardType="number-pad" placeholder={say('Millas','Miles')} placeholderTextColor={COLORS.muted} style={[styles.fieldInput,{marginBottom:0}]}/></>}
-      <TouchableOpacity style={styles.primaryButton} onPress={async()=>{try{const point=mapOriginDraft?.zip===mapZipDraft?mapOriginDraft:{...await locate(mapZipDraft),zip:mapZipDraft};const n=mapSuggested?25:Number(mapRadiusDraft);if(!Number.isInteger(n)||n<1||n>100)return Alert.alert(say('Elige de 1 a 100 millas','Choose from 1 to 100 miles'));setOrigin(point);setZip(mapZipDraft);setRadius(n);setExpandedMap(false);Keyboard.dismiss();}catch(e){Alert.alert(t.error,e.message);}}}><Text style={styles.primaryText}>{say('Aplicar','Apply')}</Text></TouchableOpacity></View>
-      </SafeAreaView></SafeAreaProvider></Modal>
+      {expandedMap && <LocationEditor origin={origin} zip={zip} radius={radius} listings={listings}
+        locate={locate} close={()=>setExpandedMap(false)} select={setSelected} say={say} colors={COLORS} styles={styles}
+        apply={async (point,distance)=>{
+          await saveSearchLocation({origin:point,radius:distance});
+          setZip(point?.zip || '');
+        }}/>}
       <Modal visible={authOpen} animationType="slide" transparent onRequestClose={() => { if (!smsBusy) closeAuth(); }}>
         <View style={styles.overlay}><View style={styles.authCard}>
           <TouchableOpacity style={styles.closeAuth} disabled={smsBusy} onPress={closeAuth}><Ionicons name="close" size={22} color={COLORS.navy}/></TouchableOpacity>

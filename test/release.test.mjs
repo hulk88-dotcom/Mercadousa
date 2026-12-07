@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 29', () => {
+test('Android keeps the existing package ID and advances to versionCode 30', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.16');
+  assert.equal(expo.version, '1.3.17');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 29);
+  assert.equal(expo.android.versionCode, 30);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -426,4 +426,32 @@ test('Profile Picture has no legacy religious gallery and retains personal photo
   }
   assert.match(picker, /personalPhoto\.uri/);
   assert.match(picker, /onPress=\{\(\)=>saveAvatar\(\)\}/);
+});
+
+test('location filtering uses the same geodesic distance as the map boundary', async () => {
+  const { miles, radiusBoundary, insideSearchRadius } = await import('../src/lib/location.mjs');
+  const origin = { latitude: 40.75, longitude: -73.99 };
+  for (const radius of [1, 5, 10, 25, 50, 100]) {
+    const boundary = radiusBoundary(origin, radius);
+    for (const point of boundary) assert.ok(Math.abs(miles(origin, point) - radius) < 1e-8);
+    assert.equal(insideSearchRadius(origin, radiusBoundary(origin, radius * 0.99)[16], radius), true);
+    assert.equal(insideSearchRadius(origin, radiusBoundary(origin, radius * 1.01)[16], radius), false);
+  }
+  assert.equal(insideSearchRadius(origin, { latitude: null, longitude: null }, 25), false);
+  assert.equal(insideSearchRadius(null, { latitude: null, longitude: null }, 25), true);
+  const dateline = { latitude: 60, longitude: 179.9 };
+  assert.ok(Math.abs(miles(dateline, radiusBoundary(dateline, 100)[16]) - 100) < 1e-8);
+});
+
+test('location preferences restore ZIP or GPS coordinates and clamp the saved radius', async () => {
+  const { readSearchLocation, clampRadius } = await import('../src/lib/location.mjs');
+  for (const origin of [
+    { latitude: 40.75, longitude: -73.99, zip: '10001' },
+    { latitude: 40.75, longitude: -73.99, source: 'gps' },
+  ]) {
+    assert.deepEqual(readSearchLocation(JSON.stringify({ origin, radius: 50 })), { origin, radius: 50 });
+  }
+  assert.deepEqual(readSearchLocation('{"origin":{"latitude":"","longitude":0},"radius":101}'), { origin: null, radius: 100 });
+  assert.deepEqual(readSearchLocation(null), { origin: null, radius: 25 });
+  assert.equal(clampRadius(0), 1);
 });
