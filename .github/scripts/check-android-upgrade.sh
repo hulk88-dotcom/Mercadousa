@@ -60,6 +60,10 @@ adb shell am start -W -n "$package/.MainActivity"
 for attempt in {1..15}; do
   home=$(dump_ui) || continue
   if [[ "$home" == *'home-scenery'* ]]; then break; fi
+  if [[ "$home" == *"Pixel Launcher isn't responding"* ]]; then
+    adb shell am force-stop com.google.android.apps.nexuslauncher
+    adb shell am start -W -n "$package/.MainActivity"
+  fi
   sleep 2
 done
 [[ "${home:-}" == *'home-scenery'* ]]

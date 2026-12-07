@@ -47,8 +47,20 @@ export default function LocationEditor({ origin, zip, radius, listings, locate, 
           throw new Error(say('Permite el acceso a la ubicación o busca un código postal.',
             'Allow location access or search by ZIP code.'));
         }
-        const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        next = { latitude: coords.latitude, longitude: coords.longitude, source: 'gps' };
+        const recent = await Location.getLastKnownPositionAsync({ maxAge: 15000, requiredAccuracy: 150 });
+        let timer;
+        try {
+          const { coords } = recent || await Promise.race([
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(new Error(say('No se pudo obtener la ubicación. Revisa el GPS o busca un código postal.',
+                'Location is unavailable. Check GPS or search by ZIP code.'))), 25000);
+            }),
+          ]);
+          next = { latitude: coords.latitude, longitude: coords.longitude, source: 'gps' };
+        } finally {
+          clearTimeout(timer);
+        }
       } else if (action === 'apply' && point && (point.zip || '') === zipDraft) {
         next = point;
       } else if (!zipDraft && action === 'apply') {

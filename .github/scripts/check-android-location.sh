@@ -65,8 +65,13 @@ tap '⌖ (Ubicación|Location) · 50 mi'
 wait_for 'New York.*10001' >/dev/null
 adb shell pm grant "$package" android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant "$package" android.permission.ACCESS_FINE_LOCATION
-adb emu geo fix -73.99 40.75
+adb shell cmd location set-location-enabled true
 tap '^(Usar mi ubicación actual|Use my current location)$'
+# Publish a fix while the fused location provider registers its request.
+for attempt in {1..12}; do
+  adb emu geo fix -73.99 40.75 >/dev/null
+  if dump_ui | find_node '^(Ubicación actual|Current location)$' >/dev/null; then break; fi
+done
 wait_for '^(Ubicación actual|Current location)$' >/dev/null
 tap '^5 mi$'
 tap '^(Aplicar|Apply)$'
