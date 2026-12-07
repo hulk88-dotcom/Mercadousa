@@ -1,3 +1,5 @@
+import * as Clipboard from 'expo-clipboard';
+import { listingIdFromUrl, publicListingUrl } from './src/lib/publicListings.mjs';
 import LauncherIconSettings, { hasLauncherIcons } from './src/components/LauncherIconSettings';
 import ChatAppearanceEditor from './src/components/ChatAppearanceEditor';
 import { DEFAULT_CHAT_LOOK, chatColors, messageAppearance, readChatLook, readableText, wallpaperOpacity } from './src/data/chatAppearance.mjs';
@@ -643,10 +645,24 @@ const [newPassword, setNewPassword] = useState('');
   if (!isSupabaseConfigured) return;
 
   async function handleRecovery(url) {
-    if(typeof url==='string'&&url.startsWith('mercadousa://listing/')){
-      const id=url.slice('mercadousa://listing/'.length);
-      if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))return;
-      try{const {data,error}=await supabase.from('listings').select('*').eq('id',id).eq('status','active').maybeSingle();if(error||!data)throw Error('Listing unavailable');setTab('home');setSelected(data);}catch{Alert.alert('MercadoUSA','Publicación no disponible / Listing unavailable');}return;
+    const id = listingIdFromUrl(url);
+    if (id) {
+      try {
+        const { data, error } = await supabase.from('listings').select('*')
+          .eq('id', id).eq('status', 'active').maybeSingle();
+        if (error) throw error;
+        if (!data) {
+          Alert.alert('MercadoUSA', 'Publicación no disponible / Listing unavailable');
+          return;
+        }
+        setSellerId(null);
+        setPhotoIndex(null);
+        setTab('home');
+        setSelected(data);
+      } catch {
+        Alert.alert('MercadoUSA', 'No se pudo cargar la publicación / Could not load listing');
+      }
+      return;
     }
     if (!url || !url.startsWith('mercadousa://reset-password')) return;
 
@@ -909,12 +925,60 @@ image_urls: imageUrls, ...coords
     </View>
   );
 
-  const shareListing=async item=>{try{const link='mercadousa://listing/'+encodeURIComponent(item.id);const photo=item.image_urls?.[0]||item.image;await Share.share({message:[item.title,Number(item.price)===0?say('GRATIS','FREE'):money(item.price),[item.city,item.state].filter(Boolean).join(', '),'MercadoUSA',link,typeof photo==='string'&&/^https:\/\//i.test(photo)?photo:''].filter(Boolean).join('\n')});}catch(e){Alert.alert(t.error,e.message);}};
+  const [sharing, setSharing] = useState(null);
+
+  async function shareVia(channel) {
+    const link = publicListingUrl(sharing.id);
+    try {
+      if (channel === 'copy') {
+        await Clipboard.setStringAsync(link);
+      } else if (channel === 'native') {
+        await Share.share(Platform.OS === 'ios' ? { url: link } : { message: link });
+      } else {
+        const encodedLink = encodeURIComponent(link);
+        const urls = {
+          whatsapp: 'https://wa.me/?text=' + encodedLink,
+          sms: 'sms:' + (Platform.OS === 'ios' ? '&' : '?') + 'body=' + encodedLink,
+          email: 'mailto:?subject=' + encodeURIComponent(sharing.title) + '&body=' + encodedLink,
+        };
+        await Linking.openURL(urls[channel]);
+      }
+      setSharing(null);
+    } catch {
+      Alert.alert(t.error, say('No se pudo compartir el enlace.', 'Could not share the link.'));
+    }
+  }
+
+  const canShare = item => publicListingUrl(item.id) && item.status === 'active';
+  const sharePicker = sharing && (
+    <View style={{flex:1,justifyContent:'center',backgroundColor:'#0009',padding:22}}>
+      <View accessibilityViewIsModal style={[styles.profileBox,{gap:8}]}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Compartir publicación','Share listing')}</Text>
+        {[
+          ['whatsapp', 'logo-whatsapp', 'WhatsApp'],
+          ['native', 'chatbubble-outline', say('Messenger y otras apps','Messenger and other apps')],
+          ['sms', 'chatbox-ellipses-outline', 'SMS'],
+          ['email', 'mail-outline', say('Correo electrónico','Email')],
+          ['copy', 'copy-outline', say('Copiar enlace','Copy link')],
+        ].map(([channel, icon, label]) => (
+          <TouchableOpacity key={channel} accessibilityRole="button" style={[styles.secondaryButton,{flexDirection:'row',alignItems:'center',gap:12}]} onPress={() => shareVia(channel)}>
+            <ChatIcon name={icon} size={20} color={COLORS.green}/>
+            <Text style={styles.secondaryText}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setSharing(null)}>
+          <Text style={styles.secondaryText}>{say('Cancelar','Cancel')}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
   const ListingCard = ({ item }) => (
     <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} activeOpacity={0.9}>
       <View>
         <ProductPhoto uri={item.image_urls?.[0] || item.image} style={styles.productImage} label={say("Sin fotografía","No photo")} />
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.heart,{right:45}]} onPress={()=>shareListing(item)}><Text style={{color:COLORS.green,fontSize:23,fontWeight:'800'}}>↗</Text></TouchableOpacity>
+        {canShare(item) && <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.heart,{right:45}]} onPress={() => setSharing(item)}>
+          <ChatIcon name="share-social-outline" size={20} color={COLORS.green}/>
+        </TouchableOpacity>}
         <TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
           <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
         </TouchableOpacity>
@@ -1399,8 +1463,8 @@ image_urls: imageUrls, ...coords
 <Text style={{color:COLORS.muted,marginTop:18,textAlign:'center'}}>{say('Próximamente. Los pagos todavía no están disponibles.','Coming soon. Payments are not available yet.')}</Text>
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setBoostInfo(false)}><Text style={styles.primaryText}>{say('Continuar gratis','Continue free')}</Text></TouchableOpacity>
 </View></View></Modal>
-<Modal visible={!!selected || !!sellerId} animationType="slide" onRequestClose={() => sellerId?setSellerId(null):photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
-        {sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} ownAccount={user?.id===sellerId?user:null} say={say}
+<Modal visible={!!selected || !!sellerId} animationType="slide" onRequestClose={() => sharing?setSharing(null):sellerId?setSellerId(null):photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
+        {sharing ? sharePicker : sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} ownAccount={user?.id===sellerId?user:null} say={say}
           onClose={()=>setSellerId(null)} onSignIn={()=>{setSellerId(null);setSelected(null);setAuthOpen(true);}}/> : selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><TouchableOpacity key={i} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={say("Ampliar fotografía","Enlarge photo")} onPress={()=>uri&&setPhotoIndex(i)}><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/></TouchableOpacity>)}</ScrollView>
@@ -1411,7 +1475,10 @@ image_urls: imageUrls, ...coords
               <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
               <View style={{flexDirection:'row',gap:12,marginVertical:12}}>
               <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>toggleFavorite(selected.id)}><Text style={styles.secondaryText}>{favorites.includes(selected.id)?'♥':'♡'} {say('Guardar','Save')}</Text></TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.secondaryButton,{flex:1}]} onPress={()=>shareListing(selected)}><Text style={styles.secondaryText}>↗ {say('Compartir','Share')}</Text></TouchableOpacity>
+              {canShare(selected) && <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8}]} onPress={() => setSharing(selected)}>
+                <ChatIcon name="share-social-outline" size={19} color={COLORS.green}/>
+                <Text style={styles.secondaryText}>{say('Compartir','Share')}</Text>
+              </TouchableOpacity>}
               </View>
               {origin&&Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude)&&<Text style={styles.muted}>{Math.round(miles(origin,selected))} mi · {say('Distancia aproximada','Approximate distance')}</Text>}
               {selected.seller_id&&user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
@@ -1432,6 +1499,10 @@ image_urls: imageUrls, ...coords
             </View>
           </ScrollView>
         </SafeAreaView>)}
+      </Modal>
+
+      <Modal visible={!!sharing && !selected && !sellerId} transparent animationType="fade" onRequestClose={() => setSharing(null)}>
+        {!selected && !sellerId && sharePicker}
       </Modal>
 
       <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>

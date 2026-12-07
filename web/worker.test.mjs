@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import worker from './dist/server/index.js';
+import { listingIdFromUrl, publicListingOrigin, publicListingUrl } from '../src/lib/publicListings.mjs';
+
+const id = 'ab5ab544-e552-415d-bf19-0e6c2e3eab0d';
+const link = publicListingUrl(id);
+const image = 'https://itglmzknizotwwmqiyyn.supabase.co/storage/v1/object/public/Listing-photos/user/photo.jpg';
+
+test('listing links work on cold and warm entry and accept existing custom-scheme links', () => {
+  assert.equal(listingIdFromUrl(link + '?lang=en'), id);
+  assert.equal(listingIdFromUrl('mercadousa://listing/' + id), id);
+  assert.equal(listingIdFromUrl('https://other.example/listing/' + id), null);
+  assert.equal(publicListingUrl('demo-listing'), null);
+});
+
+test('renders both languages and protects public markup, associations and unavailable states', async context => {
+  const item = {
+    title: 'Cámara & lente', price: 123.45, description: '<b>Literal</b>',
+    photos: [image, image.replace('photo.jpg', 'second.jpg'), 'https://private.example/photo.jpg'],
+    city: 'Denver', state: 'CO', seller_name: 'Seller', avatar_preset: 'premium-abstract-01',
+    rating_count: 2, rating_average: 4.5, premium: true, internal_field: 'DO_NOT_RENDER',
+  };
+  const query = context.mock.method(globalThis, 'fetch', async () => Response.json(item));
+  const es = await worker.fetch(new Request(link, {headers: {'user-agent': 'Android'}}));
+  const html = await es.text();
+  assert.equal(es.status, 200);
+  assert.equal(es.headers.get('cache-control'), 'no-store');
+  assert.match(html, /og:title" content="Cámara &amp; lente · \$123.45/);
+  assert.match(html, /og:image" content="https:\/\//);
+  assert.match(html, /second.jpg/);
+  assert.match(html, /avatar\/premium-abstract-01/);
+  assert.match(html, /4.5 \/ 5 · 2 valoraciones/);
+  assert.match(html, /&lt;b&gt;Literal&lt;\/b&gt;/);
+  assert.match(html, /Descargar para Android/);
+  assert.doesNotMatch(html, /DO_NOT_RENDER|private\.example|<b>Literal|sb_publishable_/);
+
+  const en = await worker.fetch(new Request(link + '?lang=en', {headers: {'user-agent': 'iPhone'}}));
+  const english = await en.text();
+  assert.match(english, /<html lang="en">/);
+  assert.match(english, /Open MercadoUSA/);
+  assert.doesNotMatch(english, /Download for Android|Download for iPhone/);
+
+  const association = await worker.fetch(new Request(publicListingOrigin + '/.well-known/assetlinks.json'));
+  assert.equal((await association.json())[0].target.package_name, 'com.tumarca.mercadousa');
+  const apple = await worker.fetch(new Request(publicListingOrigin + '/.well-known/apple-app-site-association'), {IOS_TEAM_ID: 'ABCDE12345'});
+  assert.equal((await apple.json()).applinks.details[0].appID, 'ABCDE12345.com.tumarca.mercadousa');
+
+  query.mock.mockImplementation(async () => Response.json(null));
+  const unavailable = await worker.fetch(new Request(link));
+  assert.equal(unavailable.status, 404);
+  assert.match(await unavailable.text(), /ya no está disponible/);
+  query.mock.mockImplementation(async () => new Response(null, {status: 500}));
+  assert.equal((await worker.fetch(new Request(link))).status, 503);
+  assert.equal((await worker.fetch(new Request(link, {method: 'POST'}))).status, 405);
+});
