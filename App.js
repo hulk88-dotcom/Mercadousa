@@ -610,12 +610,12 @@ const [newPassword, setNewPassword] = useState('');
       <ChatPattern index={look.pattern} preview={preview}/>
     </View>;
   };
-  const [avatarGroup,setAvatarGroup]=useState('religious');
+  const [avatarGroup,setAvatarGroup]=useState(null);
   const [premiumAvatarGroup,setPremiumAvatarGroup]=useState('abstracts');
   const premiumGroups=['mexico','premium'];
   const canBrowsePremiumAvatars=!!user&&benefits?.premium===true;
   const visibleAvatarGroup=premiumGroups.includes(avatarGroup)&&!canBrowsePremiumAvatars
-    ? 'religious' : avatarGroup;
+    ? null : avatarGroup;
   const pendingPreset=pendingAvatar?.userId===user?.id ? pendingAvatar?.id : null;
   const canApplyPreset=!!pendingPreset&&(!requiresPremiumAvatar(pendingPreset)||canBrowsePremiumAvatars);
   function previewPreset(id) {
@@ -1261,7 +1261,6 @@ image_urls: imageUrls, ...coords
                   </View>
                   <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:12}}>
                     {[
-                      ['religious',say('Imágenes religiosas (20)','Religious images (20)')],
                       ['verses',say('Versículos bíblicos (10)','Bible verses (10)')],
                       ['prayers',say('Oraciones (10)','Prayers (10)')],
                       ['landscape',say('Playas y paisajes','Beaches & scenery')],
@@ -1301,7 +1300,6 @@ image_urls: imageUrls, ...coords
                       {visibleAvatarGroup==='premium'&&<AvatarChoices
                         entries={premiumAvatarGroup==='abstracts'?premiumAbstracts:premiumAvatars}
                         onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>}
-                      {visibleAvatarGroup==='religious' && <><Text style={{color:COLORS.muted,marginBottom:12}}>{say("20 imágenes religiosas","20 religious images")}</Text><AvatarChoices entries={religiousPresets} onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/></>}
                       {visibleAvatarGroup==='prayers' && <>
                         <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
                         <AvatarChoices entries={prayerCards} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
@@ -1781,14 +1779,6 @@ image_urls: imageUrls, ...coords
   );
 }
 
-const religiousPresets=[
-  {id:'jesus',es:'Jesucristo',en:'Jesus Christ'},
-  {id:'guadalupe',es:'Virgen de Guadalupe',en:'Our Lady of Guadalupe'},
-  {id:'michael',es:'San Miguel',en:'Saint Michael'},
-  {id:'cross',es:'Santa Cruz',en:'Holy Cross'},
-  {id:'prayer',es:'Manos en oración',en:'Praying hands'},
-  ...religiousImages,
-];
 const versePresets=[
   {id:'ps23',es:'Salmo 23,1',en:'Psalm 23:1'},
   {id:'phil413',es:'Filipenses 4,13',en:'Philippians 4:13'},

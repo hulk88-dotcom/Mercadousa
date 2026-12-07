@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 28', () => {
+test('Android keeps the existing package ID and advances to versionCode 29', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.15');
+  assert.equal(expo.version, '1.3.16');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 28);
+  assert.equal(expo.android.versionCode, 29);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -105,12 +105,12 @@ test('seller registration dates use the persisted timestamp in both languages', 
   assert.equal(formatSellerRegistrationDate('invalid', 'en-US'), null);
 });
 
-test('religious gallery bundles 20 distinct illustrations and ten bilingual prayer cards', async () => {
+test('saved religious avatars still render and ten bilingual prayer cards remain available', async () => {
   const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
   const manifest = readFileSync(new URL('../src/data/religiousImages.js', import.meta.url), 'utf8');
   const dir = new URL('../assets/religious/', import.meta.url);
-  const illustratedPresets = app.match(/const religiousPresets=\[([\s\S]+?)\];/)[1];
-  const embedded = [...illustratedPresets.matchAll(/id:'([^']+)'/g)].map(match => match[1]);
+  const embedded = ['jesus', 'guadalupe', 'michael', 'cross', 'prayer'];
+  assert.match(app, /religiousImages\.find\(entry=>entry\.id===id\)\?\.image/);
   const bundled = [...manifest.matchAll(/id: '([^']+)'.*\/religious\/([^']+)\.jpg/g)];
   assert.equal(new Set([...embedded, ...bundled.map(match => match[1])]).size, 20);
   for (const id of embedded) assert.ok(app.includes(`"${id}":"<svg`));
@@ -407,4 +407,23 @@ test('direct account links are recognized without blocking listings or password 
     assert.equal(isAccountLink('mercadousa://' + route), false, route);
   }
   assert.equal(isAccountLink('https://example.com/profile'), false);
+});
+
+test('Profile Picture has no legacy religious gallery and retains personal photo actions', () => {
+  const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+  const start = app.indexOf('<Modal visible={avatarOpen&&!!user}');
+  const end = app.indexOf('</Modal>', start);
+  assert.ok(start >= 0 && end > start);
+  const picker = app.slice(start, end);
+  assert.match(app, /\[avatarGroup,setAvatarGroup\]=useState\(null\)/);
+  assert.match(app, /\? null : avatarGroup/);
+  assert.doesNotMatch(picker, /religious|imágenes religiosas/i);
+  assert.match(picker, /changeAvatar\(true\)/);
+  assert.match(picker, /changeAvatar\(false\)/);
+  assert.match(picker, /removeAvatar/);
+  for (const group of ['verses', 'prayers', 'landscape', 'mexico', 'premium']) {
+    assert.ok(picker.includes("['"+group+"'"));
+  }
+  assert.match(picker, /personalPhoto\.uri/);
+  assert.match(picker, /onPress=\{\(\)=>saveAvatar\(\)\}/);
 });

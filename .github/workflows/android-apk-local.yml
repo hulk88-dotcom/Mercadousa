@@ -2,7 +2,7 @@ name: Android APK local (EAS)
 on:
   workflow_dispatch:
   push:
-    branches: [mercadousa-1.3.15]
+    branches: [mercadousa-1.3.16]
 concurrency:
   group: signed-android-release
   cancel-in-progress: false
@@ -61,11 +61,11 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.1.8/MercadoUSA-1.1.8.apk" \
             --output "$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-      - name: Download the published 1.3.14 APK
+      - name: Download the published 1.3.15 APK
         run: |
           curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.14/MercadoUSA-1.3.14.apk" \
-            --output "$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.15/MercadoUSA-1.3.15.apk" \
+            --output "$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
       - name: Configure Maven Central mirror for Gradle
         run: |
           curl --fail --silent --show-error --retry 3 --output /dev/null \
@@ -75,13 +75,13 @@ jobs:
       - name: Build signed APK locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.3.16.apk"
       - name: Verify signing certificate and Android version
         run: |
           sdkmanager "build-tools;35.0.0"
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
           original_apk="$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.3.16.apk"
           certificate() {
             local report digest
             report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
@@ -94,7 +94,7 @@ jobs:
             printf '%s\n' "$digest"
           }
           original=$(certificate "$original_apk")
-          base_apk="$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
+          base_apk="$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
           base=$(certificate "$base_apk")
           current=$(certificate "$release_apk")
           expected=73012efee1de24d6c1658c0ae09f0008ecdbc0009d7ddf3060e1f621f42f8798
@@ -104,7 +104,7 @@ jobs:
           fi
           [[ "$base" == "$current" ]]
           base_badging=$("$build_tools/aapt" dump badging "$base_apk")
-          [[ "$base_badging" == *"name='com.tumarca.mercadousa' versionCode='27' versionName='1.3.14'"* ]]
+          [[ "$base_badging" == *"name='com.tumarca.mercadousa' versionCode='28' versionName='1.3.15'"* ]]
           if [[ "$original" != "$current" ]]; then
             echo "::error::The new APK does not match the previous MercadoUSA signing certificate"
             exit 1
@@ -119,14 +119,14 @@ jobs:
           echo "$release_package"
           [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
           [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.3.15'"* ]]
+          [[ "$release_package" == *"versionName='1.3.16'"* ]]
           previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
           release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ "$previous_code" == 8 && "$release_code" == 28 ]]
+          [[ "$previous_code" == 8 && "$release_code" == 29 ]]
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.3.15-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.3.15.apk
+          name: MercadoUSA-1.3.16-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.3.16.apk
           if-no-files-found: error
 
   android-compatibility:
@@ -140,15 +140,15 @@ jobs:
           - api: 30
             profile: pixel_2
           - api: 34
-            profile: pixel_6
+            profile: pixel_5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: MercadoUSA-1.3.15-Android
+          name: MercadoUSA-1.3.16-Android
           path: ${{ runner.temp }}
       - name: Download the previous APK
-        run: curl -fsSL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.14/MercadoUSA-1.3.14.apk" -o "$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
+        run: curl -fsSL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.15/MercadoUSA-1.3.15.apk" -o "$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -173,28 +173,28 @@ jobs:
 
   publish:
     needs: [apk, android-compatibility]
-    if: github.ref == 'refs/heads/mercadousa-1.3.15'
+    if: github.ref == 'refs/heads/mercadousa-1.3.16'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: MercadoUSA-1.3.15-Android
+          name: MercadoUSA-1.3.16-Android
       - name: Publish the verified APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=MercadoUSA-1.3.15.apk
+          apk=MercadoUSA-1.3.16.apk
           unzip -tq "$apk"
           sha256sum "$apk" > "$apk.sha256"
           cat > release-notes.md <<'NOTES'
-          - El catálogo y las fotos de productos se cargan también para invitados. El inicio muestra los 100 paisajes de México y EE. UU. en rotación compartida de 10 minutos.
-          - Firma original verificada contra las APK de MercadoUSA 1.3.14 y 1.1.8.
+          - Se retira el selector antiguo de imágenes religiosas de Profile Picture; las fotos guardadas y las opciones de foto personal se conservan.
+          - Firma original verificada contra las APK de MercadoUSA 1.3.15 y 1.1.8.
           NOTES
-          if gh release view v1.3.15 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "La publicación v1.3.15 ya existe."
+          if gh release view v1.3.16 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "La publicación v1.3.16 ya existe."
           else
-            gh release create v1.3.15 "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title 'MercadoUSA 1.3.15' --notes-file release-notes.md
+            gh release create v1.3.16 "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title 'MercadoUSA 1.3.16' --notes-file release-notes.md
           fi

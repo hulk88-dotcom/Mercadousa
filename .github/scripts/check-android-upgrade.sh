@@ -26,12 +26,12 @@ installed_version() {
     END { exit !(code_ok && name_ok) }'
 }
 
-adb install "$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
-installed_version 27 1.3.14
+adb install "$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
+installed_version 28 1.3.15
 first_install=$(adb shell dumpsys package "$package" | sed -n 's/^[[:space:]]*firstInstallTime=//p')
 
-adb install -r "$RUNNER_TEMP/MercadoUSA-1.3.15.apk"
-installed_version 28 1.3.15
+adb install -r "$RUNNER_TEMP/MercadoUSA-1.3.16.apk"
+installed_version 29 1.3.16
 [[ -n "$first_install" && "$first_install" == "$(adb shell dumpsys package "$package" | sed -n 's/^[[:space:]]*firstInstallTime=//p')" ]]
 
 if [[ "$(adb shell getprop ro.build.version.sdk)" -ge 31 ]]; then
