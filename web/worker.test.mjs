@@ -22,24 +22,45 @@ test('renders both languages and protects public markup, associations and unavai
     rating_count: 2, rating_average: 4.5, premium: true, internal_field: 'DO_NOT_RENDER',
   };
   const query = context.mock.method(globalThis, 'fetch', async () => Response.json(item));
-  const es = await worker.fetch(new Request(link, {headers: {'user-agent': 'Android'}}));
+  const es = await worker.fetch(new Request(link, {headers: {'user-agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36'}}));
   const html = await es.text();
   assert.equal(es.status, 200);
   assert.equal(es.headers.get('cache-control'), 'no-store');
   assert.match(html, /og:title" content="Cámara &amp; lente · \$123.45/);
   assert.match(html, /og:image" content="https:\/\//);
-  assert.match(html, /second.jpg/);
+  for (const [index, name] of ['photo.jpg', 'second.jpg'].entries()) {
+    const target = 'photo-' + (index + 1);
+    assert.ok(html.includes('href="#' + target + '"'));
+    assert.ok(html.includes('id="' + target + '"'));
+    assert.ok(html.includes('href="' + image.replace('photo.jpg', name) + '"'));
+  }
   assert.match(html, /avatar\/premium-abstract-01/);
   assert.match(html, /4.5 \/ 5 · 2 valoraciones/);
   assert.match(html, /&lt;b&gt;Literal&lt;\/b&gt;/);
   assert.match(html, /Descargar para Android/);
+  const intent = html.match(/href="(intent:[^"]+)"/)?.[1];
+  assert.ok(intent?.startsWith(link.replace('https:', 'intent:') + '?lang=es#Intent;scheme=https;'));
+  assert.ok(intent.includes('package=com.tumarca.mercadousa;'));
+  assert.ok(intent.endsWith('S.browser_fallback_url=' + encodeURIComponent(link + '?lang=es') + ';end'));
   assert.doesNotMatch(html, /DO_NOT_RENDER|private\.example|<b>Literal|sb_publishable_/);
 
   const en = await worker.fetch(new Request(link + '?lang=en', {headers: {'user-agent': 'iPhone'}}));
   const english = await en.text();
   assert.match(english, /<html lang="en">/);
-  assert.match(english, /Open MercadoUSA/);
+  assert.match(english, /Product photos/);
+  assert.doesNotMatch(english, /Open MercadoUSA|mercadousa:\/\/|intent:/);
   assert.doesNotMatch(english, /Download for Android|Download for iPhone/);
+
+  for (const agent of [
+    'Chrome/130.0 Safari/537.36',
+    'Android; wv) Version/4.0 Chrome/130.0 [FB_IAB/Messenger]',
+    'Android Chrome/130.0 WhatsApp/2.24',
+    'Android Firefox/130.0',
+  ]) {
+    const web = await worker.fetch(new Request(link, {headers: {'user-agent': agent}}));
+    assert.equal(web.status, 200);
+    assert.doesNotMatch(await web.text(), /mercadousa:\/\/|intent:/);
+  }
 
   const association = await worker.fetch(new Request(publicListingOrigin + '/.well-known/assetlinks.json'));
   assert.equal((await association.json())[0].target.package_name, 'com.tumarca.mercadousa');
