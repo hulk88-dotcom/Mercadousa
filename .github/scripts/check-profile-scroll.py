@@ -58,24 +58,19 @@ shell('svc', 'wifi', 'disable')
 shell('svc', 'data', 'disable')
 shell('monkey', '-p', package, '1')
 
-def open_screen(label):
-    for _ in range(10):
-        tree = nodes()
+for _ in range(16):
+    tree = nodes()
+    if find(tree, 'Elige tu foto') is not None:
+        break
+    for label in ('OK', 'Aceptar', 'Cambiar foto de perfil', '♙, Perfil', 'Perfil'):
         target = find(tree, label)
         if target is not None:
+            print('Tapping', label, bounds(target), flush=True)
             tap(target)
-            return
-        for button in ('OK', 'Aceptar'):
-            dialog = find(tree, button)
-            if dialog is not None:
-                tap(dialog)
-                break
-    raise AssertionError('Missing ' + label + ': ' + str([(n.get('text'), n.get('content-desc')) for n in tree]))
-
-open_screen('Perfil')
-open_screen('Cambiar foto de perfil')
-tree = nodes()
-assert find(tree, 'Elige tu foto') is not None
+            break
+    time.sleep(0.6)
+else:
+    raise AssertionError('Picker did not open: ' + str([(n.get('text'), n.get('content-desc')) for n in tree]))
 first = find(tree, 'Jesucristo')
 assert first is not None
 assert find(tree, 'Rama de olivo') is None
