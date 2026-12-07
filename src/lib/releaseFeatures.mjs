@@ -1,4 +1,8 @@
-export const conversationFields = '*, listing:listings(title,image_urls)';
+export const conversationFields = '*, listing:listings(title,image_urls), conversation_preferences(state)';
+
+export function conversationState(conversation) {
+  return conversation.conversation_preferences?.[0]?.state ?? 'active';
+}
 
 export function reviewPayload(sellerId, reviewerId, rating, comment) {
   const body = comment.trim();

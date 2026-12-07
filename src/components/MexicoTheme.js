@@ -1,20 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, FlatList, Image, Linking, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { mexicoPhotos } from '../data/mexicoPhotos';
-import { accentText, mexicoPhoto, normalizeColor, ROTATION_HOUR } from '../data/mexicoTheme.mjs';
+import { sceneryPhotos } from '../data/sceneryPhotos';
+import SceneryViewer from './SceneryViewer';
+import { accentText, mexicoPhoto, normalizeColor, photosForCountry, ROTATION_INTERVAL } from '../data/mexicoTheme.mjs';
 
 const SWATCHES = ['#14543D', '#D4AF37', '#101820', '#FFFFFF', '#D52C42', '#ED6A24', '#F6C344', '#8EAD32', '#039D75', '#108BA6', '#2360BF', '#7C51C4', '#BB4A92', '#814931', '#667486'];
 
-export function useMexicoHour() {
-  const [hour, setHour] = useState(() => Math.floor(Date.now() / ROTATION_HOUR));
+export function useSceneryPeriod() {
+  const [hour, setHour] = useState(() => Math.floor(Date.now() / ROTATION_INTERVAL));
   useEffect(() => {
     let timer;
     function sync() {
       clearTimeout(timer);
       const now = Date.now();
-      setHour(Math.floor(now / ROTATION_HOUR));
-      timer = setTimeout(sync, ROTATION_HOUR - now % ROTATION_HOUR);
+      setHour(Math.floor(now / ROTATION_INTERVAL));
+      timer = setTimeout(sync, ROTATION_INTERVAL - now % ROTATION_INTERVAL);
     }
     sync();
     const subscription = AppState.addEventListener('change', state => {
@@ -32,11 +33,13 @@ function openLink(url) {
   Linking.openURL(url).catch(() => {});
 }
 
-export function MexicoPhotoBanner({photo, colors, say, height = 65}) {
+export function MexicoPhotoBanner({photo, colors, say, onOpen, height = 65}) {
   if (!photo) return null;
   return (
     <View style={[ui.banner, {height, backgroundColor: colors.white}]}>
-      <Image source={photo.image} accessibilityLabel={photo.place} style={ui.bannerImage} resizeMode="cover"/>
+      <Pressable accessibilityRole="button" accessibilityLabel={say(photo.es||photo.place,photo.en||photo.place)} onPress={onOpen}>
+        <Image source={photo.image} style={ui.bannerImage} resizeMode="cover" resizeMethod="resize"/>
+      </Pressable>
       <Pressable accessibilityRole="link" accessibilityLabel={say('Créditos de la fotografía', 'Photo credits') + ' · ' + photo.place} onPress={() => openLink(photo.source)} style={ui.bannerCredit}>
         <Text style={ui.bannerText} numberOfLines={1}>{photo.place} · {photo.author} · {photo.license}</Text>
       </Pressable>
@@ -44,14 +47,15 @@ export function MexicoPhotoBanner({photo, colors, say, height = 65}) {
   );
 }
 
-export default function MexicoTheme({preferences, colors, say, onApply, onClose}) {
+export default function MexicoTheme({preferences, colors, say, rotationAllowed, onApply, onClose}) {
   const [draft, setDraft] = useState(preferences);
   const [hex, setHex] = useState(preferences.color || '');
-  const [credits, setCredits] = useState(null);
+  const [viewer, setViewer] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const hour = useMexicoHour();
-  const current = mexicoPhoto(mexicoPhotos, draft, hour);
+  const hour = useSceneryPeriod();
+  const photos = photosForCountry(sceneryPhotos, draft.country);
+  const current = mexicoPhoto(sceneryPhotos, draft, hour, rotationAllowed);
   const color = normalizeColor(hex);
   const valid = !hex.trim() || !!color;
   const ink = {color: colors.navy};
@@ -60,8 +64,12 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
   const selectedBorder = {borderColor: colors.green};
   const accent = color || colors.green;
 
-  function select(photo) {
-    setDraft(value => ({...value, enabled: true, mode: 'manual', photoId: photo.id}));
+  function selectCountry(country) {
+    setDraft(value => {
+      const valid = photosForCountry(sceneryPhotos,country).some(photo=>photo.id===value.photoId);
+      return {...value,country,mode:valid?value.mode:'auto',
+        photoId:valid?value.photoId:photosForCountry(sceneryPhotos,country)[0]?.id};
+    });
   }
 
   async function apply() {
@@ -82,13 +90,16 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
       <SafeAreaProvider>
         <SafeAreaView style={[ui.screen, {backgroundColor: colors.bg}]}>
           <View style={[ui.bar, {borderColor: colors.line}]}>
-            <Text accessibilityRole="header" style={[ui.heading, ink]}>{say('Personalización de temas', 'Theme customization')}</Text>
+            <Text accessibilityRole="header" style={[ui.heading, ink]}>{say('México y EE. UU. hermosos', 'Beautiful Mexico & USA')}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={say('Cerrar', 'Close')} onPress={onClose} hitSlop={6} style={ui.close}>
               <Text style={[ui.heading, ink]}>×</Text>
             </Pressable>
           </View>
           <FlatList
-            data={mexicoPhotos}
+            data={photos}
+            extraData={draft}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
             keyExtractor={photo => photo.id}
             numColumns={2}
             windowSize={5}
@@ -98,15 +109,26 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
             ListHeaderComponent={
               <View style={ui.controls}>
                 <View style={ui.row}>
-                  <Text accessibilityRole="header" style={[ui.heading, ink]}>{say('México hermoso', 'Beautiful Mexico')}</Text>
+                  <Text style={[ui.bold, ink]}>{say('Mostrar paisajes', 'Show scenery')}</Text>
                   <Switch accessibilityLabel={say('Mostrar fotografía en el tema', 'Show photo in theme')} value={draft.enabled} onValueChange={enabled => setDraft(value => ({...value, enabled}))}/>
                 </View>
-                <MexicoPhotoBanner photo={current} colors={colors} say={say} height={145}/>
+                <MexicoPhotoBanner photo={current} colors={colors} say={say} height={145} onOpen={()=>setViewer(current)}/>
                 <View style={ui.actions}>
-                  <Pressable accessibilityRole="button" accessibilityState={{selected: draft.mode === 'auto'}} style={[ui.option, surface, draft.mode === 'auto' && selectedBorder]} onPress={() => setDraft(value => ({...value, enabled: true, mode: 'auto'}))}>
-                    <Text style={[ui.bold, ink]}>{say('Rotar cada hora', 'Rotate hourly')}</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityState={{selected: draft.mode === 'pinned'}} style={[ui.option, surface, draft.mode === 'pinned' && selectedBorder]} onPress={() => setDraft(value => ({...value, enabled: true, mode: value.mode === 'pinned' ? 'manual' : 'pinned', photoId: current.id}))}>
+                  {[['both',say('Ambos países','Both countries')],['mx','México'],['us','USA']].map(([country,label])=>
+                    <Pressable key={country} accessibilityRole="button" accessibilityState={{selected:draft.country===country}}
+                      onPress={()=>selectCountry(country)} style={[ui.option,surface,draft.country===country&&selectedBorder]}>
+                      <Text style={[ui.bold,ink]}>{label}</Text>
+                    </Pressable>)}
+                </View>
+                <View style={ui.row}>
+                  <Text style={[ui.bold,ink]}>{say('Rotar cada 10 minutos','Rotate every 10 minutes')}</Text>
+                  <Switch accessibilityLabel={say('Rotación automática','Automatic rotation')} value={draft.rotation}
+                    onValueChange={rotation=>setDraft(value=>({...value,rotation,
+                      mode:rotation&&value.mode==='manual'?'auto':value.mode,photoId:current?.id??value.photoId}))}/>
+                </View>
+                {!rotationAllowed&&<Text style={muted}>{say('Rotación automática en pausa','Automatic rotation paused')}</Text>}
+                <View style={ui.actions}>
+                  <Pressable disabled={!current} accessibilityRole="button" accessibilityState={{selected: draft.mode === 'pinned'}} style={[ui.option, surface, draft.mode === 'pinned' && selectedBorder]} onPress={() => setDraft(value => ({...value, mode: value.mode === 'pinned' ? 'auto' : 'pinned', photoId: current.id}))}>
                     <Text style={[ui.bold, ink]}>{draft.mode === 'pinned' ? say('★ Desfijar favorita', '★ Unpin favorite') : say('☆ Fijar favorita', '☆ Pin favorite')}</Text>
                   </Pressable>
                 </View>
@@ -125,18 +147,18 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
                   </Pressable>
                 </View>
                 {!valid && <Text style={muted}>{say('Introduce seis dígitos hexadecimales. Ejemplo #14543D', 'Enter six hexadecimal digits, such as #14543D.')}</Text>}
-                <Text accessibilityRole="header" style={[ui.subtitle, ink]}>{say('50 paisajes de México', '50 landscapes of Mexico')}</Text>
+                <Text accessibilityRole="header" style={[ui.subtitle, ink]}>{say('Fotografías', 'Photographs')}</Text>
               </View>
             }
             renderItem={({item}) => {
               const selected = current?.id === item.id;
               return (
                 <View style={[ui.card, surface, selected && selectedBorder]}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={item.place} accessibilityState={{selected}} onPress={() => select(item)}>
-                    <Image source={item.image} style={ui.thumbnail} resizeMode="cover"/>
-                    <Text numberOfLines={1} style={[ui.place, ink]}>{item.place}{selected ? draft.mode === 'pinned' ? ' ★' : ' ✓' : ''}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={say(item.es||item.place,item.en||item.place)} accessibilityState={{selected}} onPress={() => setViewer(item)}>
+                    <Image source={item.image} style={ui.thumbnail} resizeMode="cover" resizeMethod="resize"/>
+                    <Text numberOfLines={1} style={[ui.place, ink]}>{say(item.es||item.place,item.en||item.place)}{selected ? draft.mode === 'pinned' ? ' ★' : ' ✓' : ''}</Text>
                   </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={say('Créditos', 'Credits') + ' · ' + item.place} onPress={() => setCredits(item)} style={ui.credit}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={say('Créditos', 'Credits') + ' · ' + item.place} onPress={() => setViewer(item)} style={ui.credit}>
                     <Text numberOfLines={1} style={muted}>{item.author} · {item.license}</Text>
                   </Pressable>
                 </View>
@@ -149,22 +171,10 @@ export default function MexicoTheme({preferences, colors, say, onApply, onClose}
               <Text style={[ui.bold, {color: accentText(accent)}]}>{saving ? say('Guardando…', 'Saving…') : say('Aplicar tema', 'Apply theme')}</Text>
             </Pressable>
           </View>
-          {credits && (
-            <Modal visible transparent animationType="fade" onRequestClose={() => setCredits(null)}>
-              <View style={ui.overlay}>
-                <View accessibilityViewIsModal style={[ui.creditPanel, surface]}>
-                  <Text accessibilityRole="header" style={[ui.heading, ink]}>{credits.place}</Text>
-                  <Text style={ink}>{credits.title} · {credits.author}</Text>
-                  <Text style={muted}>{credits.cropped
-                    ? say('Imagen recortada y redimensionada.', 'Image cropped and resized.')
-                    : say('Imagen redimensionada. La vista previa puede recortarse.', 'Image resized. The preview may be cropped.')}</Text>
-                  <Pressable accessibilityRole="link" style={ui.link} onPress={() => openLink(credits.source)}><Text style={[ui.bold, ink]}>{say('Ver fotografía original', 'View original photograph')}</Text></Pressable>
-                  <Pressable accessibilityRole="link" style={ui.link} onPress={() => openLink(credits.licenseUrl)}><Text style={[ui.bold, ink]}>{credits.license}</Text></Pressable>
-                  <Pressable accessibilityRole="button" style={ui.link} onPress={() => setCredits(null)}><Text style={[ui.bold, ink]}>{say('Cerrar créditos', 'Close credits')}</Text></Pressable>
-                </View>
-              </View>
-            </Modal>
-          )}
+          {viewer && <SceneryViewer photos={photos} initialPhoto={viewer} say={say}
+            onClose={()=>setViewer(null)}
+            onSelect={photo=>setDraft(value=>({...value,mode:'manual',photoId:photo.id}))}
+            onPin={photo=>setDraft(value=>({...value,mode:'pinned',photoId:photo.id}))}/>}
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -197,7 +207,4 @@ const ui = StyleSheet.create({
   credit: {paddingHorizontal: 8, paddingVertical: 6, minHeight: 32},
   footer: {borderTopWidth: 1, padding: 12, gap: 6},
   apply: {minHeight: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12},
-  overlay: {flex: 1, backgroundColor: '#0009', padding: 24, justifyContent: 'center'},
-  creditPanel: {borderRadius: 16, padding: 18, borderWidth: 1, gap: 8},
-  link: {minHeight: 44, justifyContent: 'center'},
 });

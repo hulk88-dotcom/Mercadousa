@@ -6,7 +6,10 @@
     "author": "Juan Carlos Fonseca Mata",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Nevado_de_Toluca,_cr%C3%A1ter_2.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Nevado_de_Toluca,_cr%C3%A1ter_2.jpg",
+    "country": "mx",
+    "descriptionEs": "Un volcán de altura con lagunas en su cráter.",
+    "descriptionEn": "A high volcano with lakes inside its crater."
   },
   {
     "id": "mx-02",
@@ -15,7 +18,10 @@
     "author": "LBM1948",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Popocat%C3%A9petl_1986_01.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Popocat%C3%A9petl_1986_01.jpg",
+    "country": "mx",
+    "descriptionEs": "Un volcán activo en el centro de México.",
+    "descriptionEn": "An active volcano in central Mexico."
   },
   {
     "id": "mx-03",
@@ -24,7 +30,10 @@
     "author": "Jakub Hejtmánek",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-    "source": "https://commons.wikimedia.org/wiki/File:Mexico-Iztaccihuatl.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Mexico-Iztaccihuatl.jpg",
+    "country": "mx",
+    "descriptionEs": "Una silueta montañosa conocida como la Mujer Dormida.",
+    "descriptionEn": "A mountain silhouette known as the Sleeping Woman."
   },
   {
     "id": "mx-04",
@@ -33,7 +42,10 @@
     "author": "México en Fotos",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Pico_de_Orizaba_desde_Hidalgo,_Puebla.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Pico_de_Orizaba_desde_Hidalgo,_Puebla.jpg",
+    "country": "mx",
+    "descriptionEs": "La cumbre más alta de México.",
+    "descriptionEn": "Mexico’s highest summit."
   },
   {
     "id": "mx-05",
@@ -42,7 +54,10 @@
     "author": "Luis Beltran",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:La_Malinche_(volc%C3%A1n).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:La_Malinche_(volc%C3%A1n).jpg",
+    "country": "mx",
+    "descriptionEs": "Un volcán boscoso entre Tlaxcala y Puebla.",
+    "descriptionEn": "A forested volcano between Tlaxcala and Puebla."
   },
   {
     "id": "mx-06",
@@ -51,7 +66,10 @@
     "author": "LBM1948",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Paricutin_4.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Paricutin_4.jpg",
+    "country": "mx",
+    "descriptionEs": "Un joven volcán que emergió en Michoacán en 1943.",
+    "descriptionEn": "A young volcano that emerged in Michoacán in 1943."
   },
   {
     "id": "mx-07",
@@ -60,7 +78,10 @@
     "author": "Edgar Padilla",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:%22Volc%C3%A1n_de_Colima%22.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:%22Volc%C3%A1n_de_Colima%22.jpg",
+    "country": "mx",
+    "descriptionEs": "Un volcán activo entre Colima y Jalisco.",
+    "descriptionEn": "An active volcano between Colima and Jalisco."
   },
   {
     "id": "mx-08",
@@ -69,7 +90,10 @@
     "author": "Comisión Mexicana de Filmaciones from México D. F., México",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Reserva_de_la_Biosfera_El_Pinacate,_Sonora-Biosphere_Reserve,_El_Pinacate,_Sonora_(23107632322).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Reserva_de_la_Biosfera_El_Pinacate,_Sonora-Biosphere_Reserve,_El_Pinacate,_Sonora_(23107632322).jpg",
+    "country": "mx",
+    "descriptionEs": "Cráteres y lava en el desierto sonorense.",
+    "descriptionEn": "Craters and lava fields in the Sonoran Desert."
   },
   {
     "id": "mx-09",
@@ -78,7 +102,10 @@
     "author": "Felix García",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Dunas_samalayuca.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Dunas_samalayuca.jpg",
+    "country": "mx",
+    "descriptionEs": "Dunas de arena al sur de Ciudad Juárez.",
+    "descriptionEn": "Sand dunes south of Ciudad Juárez."
   },
   {
     "id": "mx-10",
@@ -87,7 +114,10 @@
     "author": "Jacky 4213",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Poza_Azul_Cuatro_Cienegas.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Poza_Azul_Cuatro_Cienegas.jpg",
+    "country": "mx",
+    "descriptionEs": "Pozas naturales en una cuenca desértica de Coahuila.",
+    "descriptionEn": "Natural pools in a desert basin in Coahuila."
   },
   {
     "id": "mx-11",
@@ -96,7 +126,10 @@
     "author": "Sgroey",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Sumidero_Canyon,_Chiapas.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Sumidero_Canyon,_Chiapas.jpg",
+    "country": "mx",
+    "descriptionEs": "Altas paredes de roca a lo largo del río Grijalva.",
+    "descriptionEn": "High rock walls along the Grijalva River."
   },
   {
     "id": "mx-12",
@@ -105,7 +138,10 @@
     "author": "Arzam879",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Barrancas_de_Cobre.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Barrancas_de_Cobre.jpg",
+    "country": "mx",
+    "descriptionEs": "Una red de cañones en la Sierra Tarahumara.",
+    "descriptionEn": "A network of canyons in the Sierra Tarahumara."
   },
   {
     "id": "mx-13",
@@ -114,7 +150,10 @@
     "author": "Armando185",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cascada_de_Basaseachi_1.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cascada_de_Basaseachi_1.jpg",
+    "country": "mx",
+    "descriptionEs": "Una gran caída de agua en las montañas de Chihuahua.",
+    "descriptionEn": "A tall waterfall in the mountains of Chihuahua."
   },
   {
     "id": "mx-14",
@@ -123,7 +162,10 @@
     "author": "Carlos Valenzuela",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cascadas_de_Agua_Azul2020p3.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cascadas_de_Agua_Azul2020p3.jpg",
+    "country": "mx",
+    "descriptionEs": "Cascadas escalonadas y pozas turquesa en Chiapas.",
+    "descriptionEn": "Tiered waterfalls and turquoise pools in Chiapas."
   },
   {
     "id": "mx-15",
@@ -132,7 +174,10 @@
     "author": "Luca Nebuloni",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Misol_Ha_Waterfall_(480157192).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Misol_Ha_Waterfall_(480157192).jpg",
+    "country": "mx",
+    "descriptionEs": "Una cascada rodeada de selva cerca de Palenque.",
+    "descriptionEn": "A waterfall surrounded by rainforest near Palenque."
   },
   {
     "id": "mx-16",
@@ -141,7 +186,10 @@
     "author": "Sarkel",
     "license": "CC BY 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cascada_de_Tamul.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cascada_de_Tamul.jpg",
+    "country": "mx",
+    "descriptionEs": "Una gran cascada de la Huasteca Potosina.",
+    "descriptionEn": "A large waterfall in the Huasteca Potosina."
   },
   {
     "id": "mx-17",
@@ -150,7 +198,10 @@
     "author": "Juan Carlos Fonseca Mata",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cascadas_de_Micos_(Ciudad_Valles)_-_Huasteca_Potosina.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cascadas_de_Micos_(Ciudad_Valles)_-_Huasteca_Potosina.jpg",
+    "country": "mx",
+    "descriptionEs": "Saltos de agua rodeados de vegetación cerca de Ciudad Valles.",
+    "descriptionEn": "Waterfalls framed by greenery near Ciudad Valles."
   },
   {
     "id": "mx-18",
@@ -159,7 +210,10 @@
     "author": "Diego Delso",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Prismas_Bas%C3%A1lticos,_Huasca_de_Ocampo,_Hidalgo,_M%C3%A9xico,_2013-10-10,_DD_10.JPG"
+    "source": "https://commons.wikimedia.org/wiki/File:Prismas_Bas%C3%A1lticos,_Huasca_de_Ocampo,_Hidalgo,_M%C3%A9xico,_2013-10-10,_DD_10.JPG",
+    "country": "mx",
+    "descriptionEs": "Columnas de basalto junto al agua en Hidalgo.",
+    "descriptionEn": "Basalt columns beside flowing water in Hidalgo."
   },
   {
     "id": "mx-19",
@@ -168,7 +222,10 @@
     "author": "LBM1948",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Hierve_el_Agua_04.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Hierve_el_Agua_04.jpg",
+    "country": "mx",
+    "descriptionEs": "Formaciones minerales que parecen cascadas petrificadas.",
+    "descriptionEn": "Mineral formations resembling petrified waterfalls."
   },
   {
     "id": "mx-20",
@@ -177,7 +234,10 @@
     "author": "diego_cue",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Montebello_lakes_-_Chiapas_-_Mexico_-_panoramio.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Montebello_lakes_-_Chiapas_-_Mexico_-_panoramio.jpg",
+    "country": "mx",
+    "descriptionEs": "Una cadena de lagos en las tierras altas de Chiapas.",
+    "descriptionEn": "A chain of lakes in the Chiapas highlands."
   },
   {
     "id": "mx-21",
@@ -186,7 +246,10 @@
     "author": "Tim Gage",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Sian_Ka%27an_biosphere_reserve.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Sian_Ka%27an_biosphere_reserve.jpg",
+    "country": "mx",
+    "descriptionEs": "Lagunas, manglares y arrecifes del Caribe mexicano.",
+    "descriptionEn": "Lagoons, mangroves, and reefs of the Mexican Caribbean."
   },
   {
     "id": "mx-22",
@@ -195,7 +258,10 @@
     "author": "Shawn from Airdrie, Canada",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Isla_Esp%C3%ADritu_Santo_and_Isla_Partida_(5378264191).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Isla_Esp%C3%ADritu_Santo_and_Isla_Partida_(5378264191).jpg",
+    "country": "mx",
+    "descriptionEs": "Una isla rocosa en el golfo de California.",
+    "descriptionEn": "A rocky island in the Gulf of California."
   },
   {
     "id": "mx-23",
@@ -204,7 +270,10 @@
     "author": "ProtoplasmaKid",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Playa_Balandra,_Baja_California_Sur_5.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Playa_Balandra,_Baja_California_Sur_5.jpg",
+    "country": "mx",
+    "descriptionEs": "Una bahía poco profunda cerca de La Paz.",
+    "descriptionEn": "A shallow bay near La Paz."
   },
   {
     "id": "mx-24",
@@ -213,7 +282,10 @@
     "author": "Christian Frausto Bernal from Tepic, Nayarit, MEXICO",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Parque_Nacional_Islas_Marietas_(9374867684).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Parque_Nacional_Islas_Marietas_(9374867684).jpg",
+    "country": "mx",
+    "descriptionEs": "Islas volcánicas frente a la costa de Nayarit.",
+    "descriptionEn": "Volcanic islands off the coast of Nayarit."
   },
   {
     "id": "mx-25",
@@ -222,7 +294,10 @@
     "author": "Flickr.com user \"The Jamoker\"",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cabo_San_Lucas_Rocks.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cabo_San_Lucas_Rocks.jpg",
+    "country": "mx",
+    "descriptionEs": "Un arco marino en el extremo sur de Baja California.",
+    "descriptionEn": "A sea arch at the southern tip of Baja California."
   },
   {
     "id": "mx-26",
@@ -231,7 +306,10 @@
     "author": "Aranzaams02",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Playa_Mazunte,_Oaxaca.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Playa_Mazunte,_Oaxaca.jpg",
+    "country": "mx",
+    "descriptionEs": "Una playa del Pacífico en la costa de Oaxaca.",
+    "descriptionEn": "A Pacific beach on the coast of Oaxaca."
   },
   {
     "id": "mx-27",
@@ -240,7 +318,10 @@
     "author": "Elgabilove",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Atardecer_en_Punta_Cometa.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Atardecer_en_Punta_Cometa.jpg",
+    "country": "mx",
+    "descriptionEs": "Un promontorio rocoso que se adentra en el Pacífico.",
+    "descriptionEn": "A rocky headland extending into the Pacific."
   },
   {
     "id": "mx-28",
@@ -249,7 +330,10 @@
     "author": "Sayu108",
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Playa_Huatulco,_Oaxaca.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Playa_Huatulco,_Oaxaca.jpg",
+    "country": "mx",
+    "descriptionEs": "Playas y acantilados frente al océano Pacífico.",
+    "descriptionEn": "Beaches and cliffs along the Pacific Ocean."
   },
   {
     "id": "mx-29",
@@ -258,7 +342,10 @@
     "author": "PetrohsW",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:MariposaMonarcaElRosario20230312_ohs17.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:MariposaMonarcaElRosario20230312_ohs17.jpg",
+    "country": "mx",
+    "descriptionEs": "Bosque de oyamel donde pasan el invierno las mariposas monarca.",
+    "descriptionEn": "A fir forest where monarch butterflies spend the winter."
   },
   {
     "id": "mx-30",
@@ -267,7 +354,10 @@
     "author": "Juan Carlos Fonseca Mata",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Paisaje_nublado_de_la_Sierra_Gorda_-_Pinal_de_Amoles,_Quer%C3%A9taro.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Paisaje_nublado_de_la_Sierra_Gorda_-_Pinal_de_Amoles,_Quer%C3%A9taro.jpg",
+    "country": "mx",
+    "descriptionEs": "Montañas y valles de la Sierra Madre Oriental.",
+    "descriptionEn": "Mountains and valleys of the Sierra Madre Oriental."
   },
   {
     "id": "mx-31",
@@ -276,7 +366,10 @@
     "author": "Juan Carlos Fonseca Mata",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Pe%C3%B1a_de_Bernal_000753432022.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Pe%C3%B1a_de_Bernal_000753432022.jpg",
+    "country": "mx",
+    "descriptionEs": "Un monolito que domina el paisaje de Querétaro.",
+    "descriptionEn": "A monolith overlooking the Querétaro landscape."
   },
   {
     "id": "mx-32",
@@ -285,7 +378,10 @@
     "author": "Serge Melki from Indianapolis, USA",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Dos_Ojos_Cenote_(4316629756).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Dos_Ojos_Cenote_(4316629756).jpg",
+    "country": "mx",
+    "descriptionEs": "Dos pozas conectadas por un sistema de cuevas inundadas.",
+    "descriptionEn": "Two pools connected by a flooded cave system."
   },
   {
     "id": "mx-33",
@@ -294,7 +390,10 @@
     "author": "dronepicr",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Gran_cenote_Tulum_(20767214144).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Gran_cenote_Tulum_(20767214144).jpg",
+    "country": "mx",
+    "descriptionEs": "Un cenote de aguas claras cerca de Tulum.",
+    "descriptionEn": "A clear-water cenote near Tulum."
   },
   {
     "id": "mx-34",
@@ -303,7 +402,10 @@
     "author": "Comisión Mexicana de Filmaciones from México D. F., México",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cenote_X%C2%B4keken_(24045444870).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cenote_X%C2%B4keken_(24045444870).jpg",
+    "country": "mx",
+    "descriptionEs": "Un cenote iluminado por una abertura natural en Yucatán.",
+    "descriptionEn": "A cenote lit through a natural opening in Yucatán."
   },
   {
     "id": "mx-35",
@@ -312,7 +414,10 @@
     "author": "Mexicah",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cacahuamilpa_estalactitas.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cacahuamilpa_estalactitas.jpg",
+    "country": "mx",
+    "descriptionEs": "Una red de grandes cavernas en Guerrero.",
+    "descriptionEn": "A network of large caverns in Guerrero."
   },
   {
     "id": "mx-36",
@@ -321,7 +426,10 @@
     "author": "Dave Bunnell",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Golondrinas_top2.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Golondrinas_top2.jpg",
+    "country": "mx",
+    "descriptionEs": "Una profunda sima en la Huasteca Potosina.",
+    "descriptionEn": "A deep sinkhole in the Huasteca Potosina."
   },
   {
     "id": "mx-37",
@@ -330,7 +438,10 @@
     "author": "Tomascastelazo",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Pachycereus_pringlei_forest.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Pachycereus_pringlei_forest.jpg",
+    "country": "mx",
+    "descriptionEs": "Un desierto con cactus que se extiende por el noroeste de México.",
+    "descriptionEn": "A cactus-filled desert extending across northwestern Mexico."
   },
   {
     "id": "mx-38",
@@ -339,7 +450,10 @@
     "author": "Jaime Sanchez Diaz (jsanchezd)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-    "source": "https://commons.wikimedia.org/wiki/File:Devils-Peak_Sierra-SanPedroMartir_BajaCalifornia_Mexico.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Devils-Peak_Sierra-SanPedroMartir_BajaCalifornia_Mexico.jpg",
+    "country": "mx",
+    "descriptionEs": "Montañas y bosques de pinos en Baja California.",
+    "descriptionEn": "Mountains and pine forests in Baja California."
   },
   {
     "id": "mx-39",
@@ -348,7 +462,10 @@
     "author": "ed_devilinside",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Laguna_de_Catemaco_-_panoramio.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Laguna_de_Catemaco_-_panoramio.jpg",
+    "country": "mx",
+    "descriptionEs": "Un lago rodeado de colinas en Los Tuxtlas.",
+    "descriptionEn": "A lake surrounded by hills in Los Tuxtlas."
   },
   {
     "id": "mx-40",
@@ -357,7 +474,10 @@
     "author": "Efrain012",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Laguna_Hanson_primavera_de_2023.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Laguna_Hanson_primavera_de_2023.jpg",
+    "country": "mx",
+    "descriptionEs": "Una laguna entre pinos en las montañas de Baja California.",
+    "descriptionEn": "A lagoon among pines in the mountains of Baja California."
   },
   {
     "id": "mx-41",
@@ -366,7 +486,10 @@
     "author": "Imevalencia",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Laguna_de_Alchichica_(cropped).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Laguna_de_Alchichica_(cropped).jpg",
+    "country": "mx",
+    "descriptionEs": "Un lago en un cráter volcánico de Puebla.",
+    "descriptionEn": "A lake in a volcanic crater in Puebla."
   },
   {
     "id": "mx-42",
@@ -375,7 +498,10 @@
     "author": "Richard Collins from Xalapa, Mexico",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Perote_volcano.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Perote_volcano.jpg",
+    "country": "mx",
+    "descriptionEs": "Una montaña volcánica en el centro de Veracruz.",
+    "descriptionEn": "A volcanic mountain in central Veracruz."
   },
   {
     "id": "mx-43",
@@ -384,7 +510,10 @@
     "author": "diego_cue",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Playa_Xcacel_-_Mexico_-_panoramio_(1).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Playa_Xcacel_-_Mexico_-_panoramio_(1).jpg",
+    "country": "mx",
+    "descriptionEs": "Una playa de Quintana Roo donde anidan tortugas marinas.",
+    "descriptionEn": "A beach in Quintana Roo where sea turtles nest."
   },
   {
     "id": "mx-44",
@@ -393,7 +522,10 @@
     "author": "Esteban Perez Bañuel…",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Laguna_de_Santa_Maria_del_Oro_-_panoramio.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Laguna_de_Santa_Maria_del_Oro_-_panoramio.jpg",
+    "country": "mx",
+    "descriptionEs": "Una laguna en un cráter rodeado de colinas de Nayarit.",
+    "descriptionEn": "A crater lake surrounded by hills in Nayarit."
   },
   {
     "id": "mx-45",
@@ -402,7 +534,10 @@
     "author": "Esparta Palma",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cascada_de_Texolo.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cascada_de_Texolo.jpg",
+    "country": "mx",
+    "descriptionEs": "Una cascada rodeada de bosque cerca de Xico.",
+    "descriptionEn": "A forest waterfall near Xico."
   },
   {
     "id": "mx-46",
@@ -411,7 +546,10 @@
     "author": "ValenteHdez",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Lago_de_Camecuaro.jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Lago_de_Camecuaro.jpg",
+    "country": "mx",
+    "descriptionEs": "Un lago de manantial rodeado de ahuehuetes en Michoacán.",
+    "descriptionEn": "A spring-fed lake lined with Montezuma cypresses in Michoacán."
   },
   {
     "id": "mx-47",
@@ -420,7 +558,10 @@
     "author": "Tereso Hernández",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Ca%C3%B1on_de_Fernandez_-_panoramio_(2).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Ca%C3%B1on_de_Fernandez_-_panoramio_(2).jpg",
+    "country": "mx",
+    "descriptionEs": "Un cañón que sigue el río Nazas en Durango.",
+    "descriptionEn": "A canyon following the Nazas River in Durango."
   },
   {
     "id": "mx-48",
@@ -430,7 +571,10 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
     "source": "https://commons.wikimedia.org/wiki/File:Salto_de_Eyipantla_-_panoramio.jpg",
-    "cropped": true
+    "cropped": true,
+    "country": "mx",
+    "descriptionEs": "Una ancha cascada en la región volcánica de Los Tuxtlas.",
+    "descriptionEn": "A broad waterfall in the volcanic Los Tuxtlas region."
   },
   {
     "id": "mx-49",
@@ -439,7 +583,10 @@
     "author": "Виктор Пинчук",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cascada_Cola_de_Caballo_(1).jpg"
+    "source": "https://commons.wikimedia.org/wiki/File:Cascada_Cola_de_Caballo_(1).jpg",
+    "country": "mx",
+    "descriptionEs": "Una cascada en la sierra, cerca de Santiago, Nuevo León.",
+    "descriptionEn": "A mountain waterfall near Santiago, Nuevo León."
   },
   {
     "id": "mx-50",
@@ -448,6 +595,9 @@
     "author": "Aedrake09",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Cuixmala_river.JPG"
+    "source": "https://commons.wikimedia.org/wiki/File:Cuixmala_river.JPG",
+    "country": "mx",
+    "descriptionEs": "Bosque tropical seco en la costa de Jalisco.",
+    "descriptionEn": "Tropical dry forest on the coast of Jalisco."
   }
 ]

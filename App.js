@@ -3,10 +3,14 @@ import { listingIdFromUrl, publicListingUrl } from './src/lib/publicListings.mjs
 import LauncherIconSettings, { hasLauncherIcons } from './src/components/LauncherIconSettings';
 import ChatAppearanceEditor from './src/components/ChatAppearanceEditor';
 import { DEFAULT_CHAT_LOOK, chatColors, messageAppearance, readChatLook, readableText, wallpaperOpacity } from './src/data/chatAppearance.mjs';
-import MexicoTheme, { MexicoPhotoBanner, useMexicoHour } from './src/components/MexicoTheme';
+import MexicoTheme, { MexicoPhotoBanner, useSceneryPeriod } from './src/components/MexicoTheme';
+import SceneryViewer from './src/components/SceneryViewer';
+import SceneryAdmin from './src/components/SceneryAdmin';
+import { sceneryPhotos } from './src/data/sceneryPhotos';
+import { useSceneryPreferences } from './src/lib/sceneryPreferences';
 import { mexicoPhotos } from './src/data/mexicoPhotos';
 import { premiumAbstracts, premiumAvatars, premiumProfileImages } from './src/data/premiumProfileImages';
-import { accentText, mexicoPhoto, readMexicoTheme } from './src/data/mexicoTheme.mjs';
+import { accentText, mexicoPhoto, photosForCountry } from './src/data/mexicoTheme.mjs';
 import { toByteArray } from 'base64-js';
 import { openCheckout } from './src/lib/marketplacePayments';
 import { APP_THEME_GROUPS, themes } from './src/data/themes.mjs';
@@ -37,14 +41,13 @@ import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/da
 import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
 import { religiousImages } from './src/data/religiousImages';
 import { prayerArtwork, prayerCards } from './src/data/prayers.mjs';
-import { conversationFields, reviewPayload, sellerProfileFields, formatSellerRegistrationDate } from './src/lib/releaseFeatures.mjs';
+import { conversationFields, conversationState, reviewPayload, sellerProfileFields, formatSellerRegistrationDate } from './src/lib/releaseFeatures.mjs';
 import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories, 'Professional Services'];
 const AppThemeContext = React.createContext(null);
 const LIGHT_COLORS={navy:'#161C19',green:'#14543D',bg:'#FFFFFF',muted:'#52645A',line:'#DCE5DF',white:'#F7FAF8',light:true};
 const LIGHT_THEME = 'light-modern';
 const THEME_STORAGE_KEY = 'mercadousa.theme';
-const MEXICO_THEME_STORAGE_KEY = 'mercadousa.theme.mexico';
 const DEFAULT_COLORS = { navy: '#F5F5F5', green: '#D4AF37', bg: '#121212', muted: '#B9B9B9', line: '#383838', white: '#202020' };
 
 function money(value) { return '$' + Number(value || 0).toLocaleString('en-US'); }
@@ -116,9 +119,7 @@ function AccountInfo({user,say,onSaved}){
 }
 
 function Marketplace() {
-  const { COLORS, styles, themeId, chooseTheme, mexicoPreferences } = useContext(AppThemeContext);
-  const mexicoHour = useMexicoHour();
-  const activeMexicoPhoto = mexicoPreferences.enabled ? mexicoPhoto(mexicoPhotos, mexicoPreferences, mexicoHour) : null;
+  const { COLORS, styles, themeId, chooseTheme, setSceneryAccent } = useContext(AppThemeContext);
   const [preferredLanguage, setLanguage] = useState('es');
   useEffect(()=>{let active=true;AsyncStorage.getItem('mercadousa.language').then(value=>{if(active&&(value==='es'||value==='en'||isPremiumLanguage(value)))setLanguage(value);}).catch(()=>{});return()=>{active=false;};},[]);
   function changeLanguage(next) {
@@ -134,6 +135,13 @@ function Marketplace() {
   const isOwner=benefitRecord?.owner===true;
   const previewMode=isOwner&&preview?.userId===signedInUser?.id?preview?.mode:null;
   const user=previewMode==='guest'?null:signedInUser;
+  const {preferences:scenery,rotationAllowed,savePreferences} = useSceneryPreferences(user?.id);
+  const period = useSceneryPeriod();
+  const activeMexicoPhoto = scenery.enabled ? mexicoPhoto(sceneryPhotos,scenery,period,rotationAllowed) : null;
+  const [sceneryOpen,setSceneryOpen] = useState(false);
+  const [sceneryViewer,setSceneryViewer] = useState(null);
+  useEffect(()=>setSceneryAccent(scenery.color),[scenery.color,setSceneryAccent]);
+  useEffect(()=>{setSceneryOpen(false);setSceneryViewer(null);},[user?.id]);
   const benefits=previewMode
     ? (user?{premium:previewMode==='premium',professional:false,owner:false}:null)
     : (benefitRecord?{...benefitRecord,premium:benefitRecord.premium===true||isOwner}:null);
@@ -201,6 +209,8 @@ function Marketplace() {
   const [photoIndex,setPhotoIndex]=useState(null);
   useEffect(()=>{setPhotoIndex(null);},[selected?.id]);
   const [threads,setThreads]=useState([]);
+  const [showArchived,setShowArchived]=useState(false);
+  const changingThread = useRef(false);
   const [noticeOpen,setNoticeOpen]=useState(false);
   const [incoming,setIncoming]=useState([]);
   const [seenNotices,setSeenNotices]=useState([]);
@@ -211,7 +221,7 @@ function Marketplace() {
     const account = user?.id;
     if (!account || typeof conversationId !== 'string') return;
     const { data } = await supabase.from('conversations').select(conversationFields).eq('id', conversationId).maybeSingle();
-    if (data && account === currentUserId.current && [data.buyer_id, data.seller_id].includes(account)) {
+    if (data && conversationState(data) !== 'deleted' && account === currentUserId.current && [data.buyer_id, data.seller_id].includes(account)) {
       readNotice({ id: messageId, conversation: data });
     }
   });
@@ -226,7 +236,7 @@ function Marketplace() {
       try{
         const {data:convos,error}=await supabase.from('conversations').select(conversationFields).or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id);
         if(error||!active)return;
-        const ids=(convos||[]).map(c=>c.id);
+        const ids=(convos||[]).filter(c=>conversationState(c)==='active').map(c=>c.id);
         if(!ids.length){setIncoming([]);previousIds=new Set();return;}
         const {data:rows,error:err}=await supabase.from('messages').select('*').in('conversation_id',ids).neq('sender_id',user.id).order('created_at',{ascending:false}).limit(100);
         if(err||!active)return;
@@ -349,7 +359,59 @@ function Marketplace() {
     }
   }
   function miles(a,b){const rad=x=>x*Math.PI/180;const d= Math.sin(rad(b.latitude-a.latitude)/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(rad(b.longitude-a.longitude)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,d)));}
-  async function loadThreads(){if(!user)return;const {data,error}=await supabase.from('conversations').select(conversationFields).order('created_at',{ascending:false});if(currentUserId.current!==user.id)return;if(error)Alert.alert(t.error,error.message);else setThreads(data||[]);}
+  async function loadThreads() {
+    if (!user) return;
+    const {data,error} = await supabase.from('conversations').select(conversationFields)
+      .order('created_at',{ascending:false});
+    if (currentUserId.current !== user.id) return;
+    if (error) Alert.alert(t.error,error.message);
+    else setThreads(data||[]);
+  }
+  async function updateThreadState(conversation, state) {
+    if (!user || changingThread.current) return;
+    changingThread.current = true;
+    try {
+      const {error} = await supabase.from('conversation_preferences').upsert({
+        user_id:user.id, conversation_id:conversation.id, state,
+      }, {onConflict:'user_id,conversation_id'});
+      if (currentUserId.current !== user.id) return;
+      if (error) throw error;
+      if (state !== 'active') {
+        setIncoming(rows=>rows.filter(row=>row.conversation_id!==conversation.id));
+        if (currentThreadId.current === conversation.id) {
+          Keyboard.dismiss();
+          setDraft('');
+          setThread(null);
+        }
+      }
+      await loadThreads();
+    } catch (error) {
+      if (currentUserId.current === user.id) Alert.alert(t.error,error.message);
+    } finally {
+      changingThread.current = false;
+    }
+  }
+  function confirmThreadDeletion(conversation) {
+    Alert.alert(say('Eliminar conversación','Delete conversation'),
+      say('Se quitará de tu lista. La otra persona conservará sus mensajes.',
+          'This will remove it from your list. The other person will keep their messages.'), [
+        {text:say('Cancelar','Cancel'),style:'cancel'},
+        {text:say('Eliminar conversación','Delete conversation'),style:'destructive',
+          onPress:()=>updateThreadState(conversation,'deleted')},
+      ], {cancelable:true});
+  }
+  function threadActions(conversation) {
+    const archived = conversationState(conversation)==='archived';
+    Alert.alert(say('Opciones de conversación','Conversation options'),'',[
+      {text:archived?say('Desarchivar','Unarchive'):say('Archivar conversación','Archive conversation'),
+        onPress:()=>updateThreadState(conversation,archived?'active':'archived')},
+      {text:say('Eliminar conversación','Delete conversation'),style:'destructive',
+        onPress:()=>confirmThreadDeletion(conversation)},
+      {text:say('Cancelar','Cancel'),style:'cancel'},
+    ], {cancelable:true});
+  }
+  const visibleThreads = threads.filter(conversation =>
+    conversationState(conversation) === (showArchived ? 'archived' : 'active'));
   async function openThread(item, initialDraft = '') {
     if (!user) {
       setSelected(null);
@@ -370,6 +432,13 @@ function Marketplace() {
       if (insertError) return Alert.alert(t.error, insertError.message);
       conversation = data;
     }
+    if (conversationState(conversation)==='deleted') {
+      const {error: restoreError} = await supabase.from('conversation_preferences').upsert({
+        user_id:user.id, conversation_id:conversation.id, state:'active',
+      }, {onConflict:'user_id,conversation_id'});
+      if (restoreError) return Alert.alert(t.error,restoreError.message);
+    }
+    if (currentUserId.current !== user.id) return;
     setDraft(initialDraft);
     setSelected(null);
     setTab('messages');
@@ -418,7 +487,7 @@ function Marketplace() {
     };
   }, [thread?.id, user?.id]);
   useEffect(()=>{
-    setThread(null);setDraft('');setThreads([]);setFavorites([]);
+    setThread(null);setDraft('');setThreads([]);setShowArchived(false);setFavorites([]);
     if(user)supabase.from('favorites').select('listing_id').eq('user_id',user.id).then(({data})=>{
       if (currentUserId.current === user.id) setFavorites((data||[]).map(x=>x.listing_id));
     });
@@ -997,8 +1066,14 @@ image_urls: imageUrls, ...coords
       <StatusBar style={(fullChat ? lightChat : COLORS.light)?"dark":"light"}/>
       {!fullChat&&<Header/>}
       {!fullChat&&(activeMexicoPhoto
-        ? <MexicoPhotoBanner photo={activeMexicoPhoto} colors={COLORS} say={say} height={tab==='home'?72:tab==='profile'?60:44}/>
+        ? <MexicoPhotoBanner photo={activeMexicoPhoto} colors={COLORS} say={say} onOpen={()=>setSceneryViewer(activeMexicoPhoto)} height={tab==='home'?72:tab==='profile'?60:44}/>
         : <CountryArt id={themeId} height={tab==='home'?72:tab==='profile'?60:44} section={tab}/>)}
+      {sceneryOpen&&!profilePage&&<MexicoTheme key={user?.id||'guest'} preferences={scenery} onApply={savePreferences}
+        rotationAllowed={rotationAllowed} onClose={()=>setSceneryOpen(false)} colors={COLORS} say={say}/>}
+      {sceneryViewer&&<SceneryViewer initialPhoto={sceneryViewer} photos={photosForCountry(sceneryPhotos,scenery.country)}
+        say={say} onClose={()=>setSceneryViewer(null)} onPin={photo=>{
+          savePreferences({...scenery,mode:'pinned',photoId:photo.id}).catch(error=>Alert.alert(t.error,error.message));
+        }}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
@@ -1022,8 +1097,12 @@ image_urls: imageUrls, ...coords
       ])} style={{marginLeft:'auto',padding:11}}>
       <ChatIcon name="ellipsis-horizontal" size={20} color={chatInk}/>
     </TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Eliminar conversación','Delete conversation')}
+      onPress={()=>confirmThreadDeletion(thread)} style={{padding:10}}>
+      <ChatIcon name="trash-outline" size={20} color={COLORS.light?'#B42318':'#FF7777'}/>
+    </TouchableOpacity>
   </View>
-  {thread.listing && !chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
+  {!chatKeyboard && <ChatListingCard thread={thread} say={say} onOpen={setSelected}/>}
   <View style={{flex:1,overflow:'hidden',backgroundColor:chatAppearance.background}}>
     {renderChatWallpaper(chatAppearance, chatLook.mode)}
     <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{paddingVertical:8,flexGrow:1,justifyContent:'flex-end'}}
@@ -1080,7 +1159,11 @@ image_urls: imageUrls, ...coords
       </TouchableOpacity>
     </View>
   </View>
-  </> : <ScrollView>{threads.map(c=><ConversationCard key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!threads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
+  </> : <ScrollView>
+    <TouchableOpacity style={styles.secondaryButton} onPress={()=>setShowArchived(value=>!value)} accessibilityRole="button">
+      <Text style={styles.secondaryText}>{showArchived?say('Conversaciones activas','Active conversations'):say('Archivadas','Archived')}</Text>
+    </TouchableOpacity>
+    {visibleThreads.map(c=><ConversationCard onActions={()=>threadActions(c)} key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!visibleThreads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
   ) : tab === 'profile' && !user ? (
         <ScrollView contentContainerStyle={styles.page}>
@@ -1092,6 +1175,9 @@ image_urls: imageUrls, ...coords
             <Text style={styles.sectionTitle}>{say('Bienvenido a MercadoUSA','Welcome to MercadoUSA')}</Text>
             <Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Explora productos como invitado. Crea una cuenta gratuita para comprar, vender y enviar mensajes.','Browse listings as a guest. Create a free account to buy, sell and message.')}</Text>
             <TouchableOpacity style={[styles.primaryButton,{alignSelf:'stretch'}]} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signInRegister}</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setSceneryOpen(true)}>
+              <Text style={styles.secondaryText}>{say('México y EE. UU. hermosos','Beautiful Mexico & USA')}</Text>
+            </TouchableOpacity>
             <TouchableOpacity onPress={()=>setTab('home')}><Text style={styles.secondaryText}>{say('Seguir explorando','Continue browsing')}</Text></TouchableOpacity>
           </View>
         </ScrollView>
@@ -1205,6 +1291,7 @@ image_urls: imageUrls, ...coords
               ['☏',say('Conversaciones','Conversations'),say('Contacta con compradores','Contact buyers'),()=>user?setTab('messages'):setAuthOpen(true)]
             ]],
             [say('Preferencias','Preferences'),[
+              ['▧',say('México y EE. UU. hermosos','Beautiful Mexico & USA'),say('Fotografías y rotación','Photographs and rotation'),()=>setSceneryOpen(true)],
               ['☀',say('Apariencia','Appearance'),say('Tema claro u original · Gratis','Light or original theme · Free'),()=>openSettingsChild('appearance')],
               ['♛',say('MercadoUSA Premium','MercadoUSA Premium'),say('Personalización y beneficios exclusivos','Customization and exclusive benefits'),()=>setProfilePage('premium')],
               ['♡',say('Mis favoritos','My favorites'),say('Artículos guardados','Saved items'),()=>setTab('favorites')],
@@ -1240,7 +1327,9 @@ image_urls: imageUrls, ...coords
                 <TouchableOpacity style={styles.back} accessibilityRole="button" onPress={backProfilePage}>
                   <Text style={styles.secondaryText}>{t.back}</Text>
                 </TouchableOpacity>
-          {user&&profilePage==='premium'&&<PremiumSettings key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} resolveLook={resolveChatLook} renderWallpaper={renderChatWallpaper} renderMessage={renderMessageAppearance} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
+          {sceneryOpen&&<MexicoTheme key={user?.id||'guest'} preferences={scenery} onApply={savePreferences}
+            rotationAllowed={rotationAllowed} onClose={()=>setSceneryOpen(false)} colors={COLORS} say={say}/>}
+          {user&&profilePage==='premium'&&<PremiumSettings onOpenScenery={()=>setSceneryOpen(true)} key={user?.id||'guest'} say={say} saved={chatLook} onSave={saveChatLook} resolveLook={resolveChatLook} renderWallpaper={renderChatWallpaper} renderMessage={renderMessageAppearance} benefits={benefits} checkout={checkout} busy={checkoutBusy}/>}
           {profilePage==='name'&&<AccountInfo key={user?.id} user={user} say={say} onSaved={updated=>{setUser(updated);backProfilePage();}}/>}
           {profilePage==='appearance'&&<View style={{gap:12}}><Text style={styles.sectionTitle}>{say('Apariencia','Appearance')}</Text>{[['light-modern',say('Blanco moderno','Modern white')],['',say('Negro y dorado original','Original black and gold')]].map(([id,label])=><TouchableOpacity key={id} accessibilityRole="button" onPress={()=>chooseTheme(id)} style={[styles.secondaryButton,{borderColor:(themeId||'')===id?COLORS.green:COLORS.line,borderWidth:2}]}><Text style={styles.secondaryText}>{label}{(themeId||'')===id?' ✓':''}</Text></TouchableOpacity>)}</View>}
           {user&&profilePage==='appearance'&&<View style={{gap:8,marginTop:16}}>
@@ -1260,6 +1349,7 @@ image_urls: imageUrls, ...coords
             <Text style={styles.sectionTitle}>{say('Ajustes','Settings')}</Text>
             {[
               ['✎',say('Editar perfil','Edit profile'),say('Actualiza tu información personal','Update your personal information'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
+              ['▧',say('México y EE. UU. hermosos','Beautiful Mexico & USA'),say('Fotografías y rotación','Photographs and rotation'),()=>setSceneryOpen(true)],
               ['☀',say('Apariencia','Appearance'),say('Tema claro u original · Gratis','Light or original theme · Free'),()=>openSettingsChild('appearance')],
               ['▧',say('Fotografía personal','Profile photo'),say('Personaliza tu cuenta','Personalize your account'),()=>{setProfilePage(null);setAvatarOpen(true);}],
               ...(hasLauncherIcons?[['▧',say('Icono de la aplicación','App icon'),say('Cambia el icono de Android','Change the Android icon'),()=>openSettingsChild('launcher-icon')]]:[]),
@@ -1272,11 +1362,13 @@ image_urls: imageUrls, ...coords
               ['✎',say('Información de cuenta','Account information'),user?.email||say('Inicia sesión','Sign in'),()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}setProfileName(user.user_metadata?.display_name||'');openSettingsChild('name');}],
               ['✓',say('Seguridad y privacidad','Safety and privacy'),say('Consejos de seguridad','Safety tips'),()=>openSettingsChild('safety')],
               ['?',say('Ayuda e información','Help and information'),'MercadoUSA',()=>openSettingsChild('help')],
+              ...(isOwner&&!previewMode?[['▧',say('Administrar rotación','Manage rotation'),say('Control global y por cuenta','Global and account controls'),()=>openSettingsChild('scenery-admin')]]:[]),
               ...(isOwner?[['⚙',say('Simulación de administrador','Administrator preview'),say('Premium, gratuito e invitado','Premium, free and guest'),()=>{setPendingPreview(previewMode);openSettingsChild('admin-preview');}]]:[]),
               ['↪',user?say('Cerrar sesión','Sign out'):say('Iniciar sesión','Sign in'),'',async()=>{if(!user){setProfilePage(null);setAuthOpen(true);return;}Alert.alert(say('Cerrar sesión','Sign out'),say('¿Quieres cerrar tu sesión?','Do you want to sign out?'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Cerrar sesión','Sign out'),onPress:async()=>{const {error}=await supabase.auth.signOut();if(error)return Alert.alert(t.error,error.message);setProfilePage(null);}}]);}]
             ].map(([icon,label,description,action])=><TouchableOpacity key={label} accessibilityRole="button" style={styles.profileMenuRow} onPress={action}><Text style={styles.profileMenuIcon}>{icon}</Text><View style={{flex:1}}><Text style={styles.profileMenuLabel}>{label}</Text><Text style={styles.muted}>{description}</Text></View><Text style={styles.profileMenuIcon}>›</Text></TouchableOpacity>)}
           </>}
           {profilePage==='launcher-icon'&&hasLauncherIcons&&<LauncherIconSettings say={say} styles={styles} colors={COLORS}/>}
+          {profilePage==='scenery-admin'&&isOwner&&!previewMode&&<SceneryAdmin colors={COLORS} say={say} styles={styles}/>}
           {profilePage==='admin-preview'&&isOwner&&<View style={{gap:8}}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Simulación de administrador','Administrator preview')}</Text>
             {[[null,say('Cuenta real','Actual account')],['premium','Premium'],['free',say('Gratuito','Free')],['guest',say('Invitado','Guest')]].map(([mode,label])=>
@@ -1634,6 +1726,20 @@ function requiresPremiumAvatar(id) {
 const AVATAR_ART={"jesus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><circle cx=\"50\" cy=\"32\" r=\"25\" fill=\"none\" stroke=\"#777\"/><path d=\"M20 96 Q23 64 39 62 L61 62 Q80 65 84 96\" fill=\"#aaa\"/><path d=\"M28 55 Q14 10 50 9 Q85 10 72 59 L61 67 L38 66Z\" fill=\"#333\"/><ellipse cx=\"50\" cy=\"39\" rx=\"19\" ry=\"25\" fill=\"#ddd\"/><path d=\"M31 43 Q35 69 50 72 Q65 69 69 43 Q59 60 50 55 Q41 60 31 43\" fill=\"#555\"/><path d=\"M37 35h8m10 0h8M50 36l-3 10 6 1\" stroke=\"#333\" fill=\"none\"/></svg>","guadalupe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><ellipse cx=\"50\" cy=\"50\" rx=\"43\" ry=\"48\" fill=\"#aaa\"/><path d=\"M50 5 Q18 30 12 94 H88 Q80 30 50 5\" fill=\"#444\"/><path d=\"M50 18 Q34 39 27 94 H73 Q65 39 50 18\" fill=\"#ddd\"/><ellipse cx=\"50\" cy=\"31\" rx=\"11\" ry=\"15\" fill=\"#eee\"/><path d=\"M39 52 L50 65 61 48 M50 65V83\" stroke=\"#555\" stroke-width=\"4\" fill=\"none\"/><path d=\"M22 45l4 4m48-4l4 4M20 70l4 4m52-4l4 4\" stroke=\"#fff\" stroke-width=\"2\"/></svg>","michael":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M44 45 Q5 5 5 50 Q10 80 40 70 M56 45 Q95 5 95 50 Q90 80 60 70\" fill=\"#bbb\" stroke=\"#555\"/><circle cx=\"50\" cy=\"22\" r=\"15\" fill=\"#ddd\" stroke=\"#555\"/><path d=\"M35 40H65L72 72 60 92H40L28 72Z\" fill=\"#777\" stroke=\"#222\"/><path d=\"M76 10L83 13 63 79 57 76Z\" fill=\"#333\"/><path d=\"M55 66L72 72\" stroke=\"#222\" stroke-width=\"5\"/></svg>","cross":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M42 8H58V34H84V50H58V92H42V50H16V34H42Z\" fill=\"#333\" stroke=\"#777\" stroke-width=\"2\"/></svg>","prayer":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#eee\"/><path d=\"M18 95L30 66 39 49 43 15 Q48 6 50 17 L50 53 57 66 43 95Z\" fill=\"#bbb\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M82 95L70 66 61 49 57 15 Q52 6 50 17 L50 53 43 66 57 95Z\" fill=\"#ddd\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M30 66Q50 92 70 66\" fill=\"none\" stroke=\"#333\" stroke-width=\"3\" stroke-dasharray=\"2 4\"/><path d=\"M50 83v14m-5-9h10\" stroke=\"#333\" stroke-width=\"2\"/></svg>"};
 Object.assign(AVATAR_ART,{"ps23":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">El Señor es</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">mi pastor,</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada me falta.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 23,1</text></svg>","phil413":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Todo lo puedo</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en aquel que</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">me fortalece.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Filipenses 4,13</text></svg>","john146":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Yo soy el camino,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">la verdad</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">y la vida.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Juan 14,6</text></svg>","ps912":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Dios mío,</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">en quien</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">confío.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Salmo 91,2</text></svg>","luke137":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#151515\"/><rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"5\" fill=\"none\" stroke=\"#D4AF37\"/><path d=\"M50 9v14m-6-9h12\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"50\" y=\"39\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">Para Dios</text><text x=\"50\" y=\"52\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">nada es</text><text x=\"50\" y=\"65\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"bold\" fill=\"#fff\">imposible.</text><text x=\"50\" y=\"82\" text-anchor=\"middle\" font-size=\"7\" fill=\"#ccc\">Lucas 1,37</text></svg>"});
 
+const verseEnglish = {
+  ps23: [['El Señor es','The Lord is'],['mi pastor,','my shepherd,'],['nada me falta.','I lack nothing.'],['Salmo 23,1','Psalm 23:1']],
+  phil413: [['Todo lo puedo','I can do all things'],['en aquel que','through Him who'],['me fortalece.','strengthens me.'],['Filipenses 4,13','Philippians 4:13']],
+  john146: [['Yo soy el camino,','I am the way,'],['la verdad','the truth,'],['y la vida.','and the life.'],['Juan 14,6','John 14:6']],
+  ps912: [['Dios mío,','My God,'],['en quien','in whom'],['confío.','I trust.'],['Salmo 91,2','Psalm 91:2']],
+  luke137: [['Para Dios','For God'],['nada es','nothing is'],['imposible.','impossible.'],['Lucas 1,37','Luke 1:37']],
+};
+
+function localizedAvatarArt(id,language) {
+  const art=AVATAR_ART[id];
+  return language==='en'&&Object.hasOwn(verseEnglish,id)
+    ? verseEnglish[id].reduce((xml,[es,en])=>xml.replace(es,en),art) : art;
+}
+
 function AvatarChoices({entries,onChoose,language,compact=false,selected}) {
   const { COLORS, styles } = useContext(AppThemeContext);
   const {width}=useWindowDimensions();
@@ -1658,7 +1764,8 @@ function AvatarArt({user,preset,size=72,square=false,language,contain=false}) {
     ?? mexicoAvatarPresets.find(entry=>entry.id===id)?.image
     ?? premiumProfileImages.get(id);
   const prayer=prayerCards.find(card=>card.id===id);
-  const xml=prayer?prayerArtwork(prayer,language==='es'?'es':'en',COLORS.light?COLORS:undefined):Object.hasOwn(AVATAR_ART,id)?AVATAR_ART[id]:null;
+  const xml=prayer?prayerArtwork(prayer,language==='en'?'en':'es',COLORS.light?COLORS:undefined)
+    : Object.hasOwn(AVATAR_ART,id)?localizedAvatarArt(id,language):null;
   const url=user?.user_metadata?.avatar_url;
   const dimensions={width:size,height:size};
   const source=image ?? (url?{uri:url}:null);
@@ -1881,7 +1988,7 @@ function ThemeCatalog({say,premium}){
  const {COLORS,styles,themeId,chooseTheme}=useContext(AppThemeContext);
  const [draft,setDraft]=useState(themeId||'');
  const [expanded,setExpanded]=useState(false);
- const [custom,setCustom]=useState(false);
+
  const flags=['🇺🇸','🇲🇽','◈','🇬🇹','🇸🇻','🇭🇳','🇳🇮','🇨🇷','🇵🇦','🇨🇴','🇻🇪','🇪🇨','🇵🇪','🇧🇴','🇨🇱','🇦🇷','🇧🇷','🇩🇴','🇨🇺','🇵🇷','🇺🇾'];
  const preview=(draft==='light-modern'?LIGHT_COLORS:null)||countryColors(draft)||themes.find(t=>t.id===draft)?.colors||DEFAULT_COLORS;
  const pick=(g,n)=>setDraft(g[1]+':'+n);
@@ -1895,13 +2002,13 @@ function ThemeCatalog({say,premium}){
  <TouchableOpacity onPress={()=>setDraft('')}><Text style={styles.bodyText}>◈ {say('Tema original negro y dorado','Original black and gold theme')}</Text></TouchableOpacity>
  <Text style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text><CountryArt id={draft} height={130}/>
  <View style={{backgroundColor:preview.bg,borderColor:preview.green,borderWidth:2,borderRadius:18,padding:14,gap:10}}><Text style={{color:preview.navy,fontSize:22,fontWeight:'900'}}>Mercado<Text style={{color:preview.green}}>USA</Text></Text><View style={{backgroundColor:preview.white,padding:10,borderRadius:10}}><Text style={{color:preview.muted}}>⌕ {say('Buscar productos','Search products')}</Text></View><Text style={{color:preview.green,fontSize:22}}>⌂     ♡     ☏     ♙</Text><View style={{backgroundColor:preview.white,padding:14,borderRadius:12}}><Text style={{color:preview.navy}}>{say('Ejemplo de publicación','Sample listing')}</Text><Text style={{color:preview.green,fontWeight:'800'}}>$120</Text></View></View>
- <TouchableOpacity accessibilityRole="button" onPress={()=>{if(draft&&draft!=='light-modern'&&!premium){Alert.alert(say('Acceso Premium','Premium access'),say('No se ha confirmado tu acceso Premium. Si ya tienes acceso, vuelve a iniciar sesión para actualizarlo.','Your Premium access has not been confirmed. If you already have access, sign in again to refresh it.'));return;}chooseTheme(draft||'');}} style={styles.primaryButton}><Text style={styles.primaryText}>{say('Aplicar tema','Apply theme')}</Text></TouchableOpacity>
+ <TouchableOpacity accessibilityRole="button" onPress={async()=>{if(draft&&draft!=='light-modern'&&!premium){Alert.alert(say('Acceso Premium','Premium access'),say('No se ha confirmado tu acceso Premium. Si ya tienes acceso, vuelve a iniciar sesión para actualizarlo.','Your Premium access has not been confirmed. If you already have access, sign in again to refresh it.'));return;}const applied=await chooseTheme(draft||'');
+    Alert.alert(applied?say('Tema aplicado','Theme applied'):say('No se pudo guardar el tema','Could not save the theme'));}} style={styles.primaryButton}><Text style={styles.primaryText}>{say('Aplicar tema','Apply theme')}</Text></TouchableOpacity>
  <TouchableOpacity onPress={()=>{setDraft('');chooseTheme('');}} style={{padding:15,borderWidth:1,borderColor:COLORS.green,borderRadius:16}}><Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Restaurar tema original','Restore original theme')}</Text></TouchableOpacity>
  </View>;
 }
-function PremiumSettings({say,saved,onSave,resolveLook,renderWallpaper,renderMessage,benefits,checkout,busy}){
- const { COLORS, styles, mexicoPreferences, saveMexicoPreferences } = useContext(AppThemeContext);
- const [customizationOpen,setCustomizationOpen]=useState(false);
+function PremiumSettings({say,saved,onSave,resolveLook,renderWallpaper,renderMessage,benefits,checkout,busy,onOpenScenery}){
+ const { COLORS, styles } = useContext(AppThemeContext);
  const [chatEditorOpen,setChatEditorOpen]=useState(false);
  const [annual,setAnnual]=useState(true);
  return <View style={{gap:12}}><Text style={[styles.sectionTitle,{color:COLORS.green}]}>♛ MercadoUSA Premium</Text>
@@ -1913,11 +2020,10 @@ function PremiumSettings({say,saved,onSave,resolveLook,renderWallpaper,renderMes
  <View style={{flexDirection:'row',gap:8}}>{[false,true].map(a=><TouchableOpacity key={String(a)} accessibilityRole="radio" accessibilityState={{checked:annual===a}} onPress={()=>setAnnual(a)} style={{flex:1,padding:14,borderWidth:2,borderColor:annual===a?COLORS.green:COLORS.line,borderRadius:12}}><Text style={{color:COLORS.navy,fontWeight:'800',fontSize:22}}>{a?'$9.99':'$2.99'}</Text><Text style={styles.muted}>{a?say('Por año','Per year'):say('Por mes','Per month')}</Text></TouchableOpacity>)}</View>
  <TouchableOpacity disabled={busy} style={styles.primaryButton} onPress={()=>checkout({plan:annual?'annual':'monthly'})}><Text style={styles.primaryText}>{say('Suscribirme','Subscribe')}</Text></TouchableOpacity>
  </>}
- {benefits?.premium&&<TouchableOpacity accessibilityRole="button" onPress={()=>setCustomizationOpen(true)} style={{padding:14,borderWidth:1,borderColor:COLORS.line,borderRadius:12,backgroundColor:COLORS.white}}>
+ <TouchableOpacity accessibilityRole="button" onPress={onOpenScenery} style={{padding:14,borderWidth:1,borderColor:COLORS.line,borderRadius:12,backgroundColor:COLORS.white}}>
    <Text style={styles.sectionTitle}>{say('Personalización de temas','Theme customization')}</Text>
-   <Text style={styles.muted}>{say('México hermoso · 50 fotografías y color de acento','Beautiful Mexico · 50 photographs and accent color')}</Text>
- </TouchableOpacity>}
- {benefits?.premium&&customizationOpen&&<MexicoTheme preferences={mexicoPreferences} onApply={saveMexicoPreferences} onClose={()=>setCustomizationOpen(false)} colors={COLORS} say={say}/>}
+   <Text style={styles.muted}>{say('México y EE. UU. hermosos · Gratis','Beautiful Mexico & USA · Free')}</Text>
+ </TouchableOpacity>
  <ThemeCatalog say={say} premium={!!benefits?.premium}/>
  {benefits?.premium ? <>
  <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setChatEditorOpen(true)}>
@@ -1932,10 +2038,12 @@ function PremiumSettings({say,saved,onSave,resolveLook,renderWallpaper,renderMes
 
 function ChatListingCard({thread,say,onOpen}){
   const { COLORS, styles } = useContext(AppThemeContext);
- const [listing,setListing]=useState(null);
+ const [listing,setListing]=useState(undefined);
  const [loading,setLoading]=useState(false);
- useEffect(()=>{let active=true;setListing(null);supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle().then(({data,error})=>{if(active&&!error)setListing(data);}).catch(()=>{});return()=>{active=false;};},[thread.listing_id]);
- const item=listing||thread.listing;
+ useEffect(()=>{let active=true;setListing(undefined);if(!thread.listing_id)return;supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle().then(({data,error})=>{if(active&&!error)setListing(data);}).catch(()=>{});return()=>{active=false;};},[thread.listing_id]);
+ const item=listing===undefined?thread.listing:listing;
+ if (!item) return <Text style={[styles.muted,{marginVertical:8}]}>{thread.listing_id
+   ?say('Publicación no disponible','Listing unavailable'):say('Publicación eliminada','Listing deleted')}</Text>;
  async function open(){if(loading)return;setLoading(true);try{const {data,error}=await supabase.from('listings').select('*').eq('id',thread.listing_id).maybeSingle();if(error||!data)throw new Error(say('Publicación no disponible','Listing unavailable'));onOpen(data);}catch(e){Alert.alert(say('Aviso','Notice'),e.message);}finally{setLoading(false);}}
  return <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:COLORS.light?COLORS.white:'#191919',borderWidth:1,borderColor:COLORS.light?COLORS.line:'#C39A47',borderRadius:16,padding:8,marginVertical:5}}>
  <ProductPhoto uri={item.image_urls?.[0]||item.image} style={{width:48,height:48,borderRadius:10,backgroundColor:COLORS.white}} label={say('Sin foto','No photo')}/>
@@ -1943,7 +2051,7 @@ function ChatListingCard({thread,say,onOpen}){
  <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={open} style={{borderWidth:1,borderColor:COLORS.light?COLORS.green:'#C39A47',borderRadius:8,paddingHorizontal:8,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:4}}><Text style={{color:COLORS.light?COLORS.green:'#E7BA52',fontSize:11,fontWeight:'700'}}>{say('Ver publicación','View listing')}</Text><Ionicons name="open-outline" size={13} color={COLORS.green}/></TouchableOpacity></View>;
 }
 
-function ConversationCard({conversation,userId,say,onOpen,unread=0}){
+function ConversationCard({conversation,userId,say,onOpen,onActions,unread=0}){
   const { COLORS, styles } = useContext(AppThemeContext);
  const peerId=conversation.buyer_id===userId?conversation.seller_id:conversation.seller_id===userId?conversation.buyer_id:null;
  const [profile,setProfile]=useState(null);
@@ -1952,10 +2060,12 @@ function ConversationCard({conversation,userId,say,onOpen,unread=0}){
  const [p,m]=await Promise.all([supabase.from('profiles').select(sellerProfileFields).eq('id',peerId).maybeSingle(),supabase.from('messages').select('id,body,created_at,sender_id').eq('conversation_id',conversation.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle()]);
  if(active&&!p.error)setProfile(p.data);if(active&&!m.error)setLatest(m.data);
  }catch{}}load();const timer=setInterval(load,5000);return()=>{active=false;clearInterval(timer);};},[peerId,conversation.id,userId]);
- return <TouchableOpacity accessibilityRole="button" onPress={onOpen} style={{backgroundColor:COLORS.white,borderColor:COLORS.line,borderWidth:1,borderRadius:16,marginVertical:6,padding:12,flexDirection:'row',alignItems:'center',gap:12}}>
+ return <TouchableOpacity accessibilityRole="button" onPress={onOpen} onLongPress={onActions}
+  accessibilityActions={[{name:'options',label:say('Opciones de conversación','Conversation options')}]}
+  onAccessibilityAction={onActions} style={{backgroundColor:COLORS.white,borderColor:COLORS.line,borderWidth:1,borderRadius:16,marginVertical:6,padding:12,flexDirection:'row',alignItems:'center',gap:12}}>
  <AvatarArt language={say('es','en')} user={{user_metadata:profile||{}}} size={58} square/>
  <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:COLORS.navy,fontSize:17,fontWeight:'700'}}>{profile?.display_name||say('Miembro de MercadoUSA','MercadoUSA member')}</Text>
- <Text numberOfLines={1} style={{color:COLORS.green,fontSize:14,marginTop:3}}>{conversation.listing?.title||say('Conversación','Conversation')}</Text>
+ <Text numberOfLines={1} style={{color:COLORS.green,fontSize:14,marginTop:3}}>{conversation.listing?.title||(conversation.listing_id?say('Publicación no disponible','Listing unavailable'):say('Publicación eliminada','Listing deleted'))}</Text>
  <Text numberOfLines={1} style={{color:COLORS.muted,fontSize:13,marginTop:4,fontWeight:unread?'700':'400'}}>{latest?(latest.sender_id===userId?say('Tú: ','You: '):'')+latest.body:say('Sin mensajes','No messages')}</Text></View>
  <View style={{alignItems:'flex-end',gap:6}}>{latest?.created_at&&<Text style={{color:COLORS.muted,fontSize:11}}>{new Date(latest.created_at).toLocaleTimeString(say('es-US','en-US'),{hour:'numeric',minute:'2-digit'})}</Text>}{unread>0&&<View style={{backgroundColor:COLORS.green,borderRadius:12,minWidth:22,padding:4}}><Text style={{color:'#111',textAlign:'center',fontWeight:'700',fontSize:11}}>{unread>99?'99+':unread}</Text></View>}<Text style={{color:COLORS.green,fontSize:22}}>›</Text></View>
  </TouchableOpacity>;
@@ -2047,41 +2157,37 @@ function ThemeProvider({children}) {
   const [dialog,setDialog]=useState(null);
   useEffect(()=>{showAppAlert=setDialog;return()=>{showAppAlert=null;};},[]);
   const [themeId, setThemeId] = useState(null);
-  const [mexicoPreferences, setMexicoPreferences] = useState(() => readMexicoTheme(null, mexicoPhotos));
+  const [sceneryAccent, setSceneryAccent] = useState(null);
   const pendingSave = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
-    AsyncStorage.multiGet([THEME_STORAGE_KEY, MEXICO_THEME_STORAGE_KEY]).catch(() => []).then(entries => {
-      if (!active) return;
-      const values = Object.fromEntries(entries);
-      setMexicoPreferences(readMexicoTheme(values[MEXICO_THEME_STORAGE_KEY], mexicoPhotos));
-      setThemeId(current => current ?? values[THEME_STORAGE_KEY] ?? LIGHT_THEME);
+    AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null).then(value => {
+      if (active) setThemeId(current => current ?? value ?? LIGHT_THEME);
     });
     return () => { active = false; };
   }, []);
   const colors = useMemo(() => {
     const id = themeId ?? LIGHT_THEME;
     const palette = id===LIGHT_THEME?LIGHT_COLORS:countryColors(id)||themes.find(theme => theme.id===id)?.colors||DEFAULT_COLORS;
-    const accent = mexicoPreferences.color;
+    const accent = sceneryAccent;
     return {...palette, accent: accent || palette.green, onAccent: palette.light?'#FFFFFF':'#121212',
       accentInk: accent ? accentText(accent) : palette.light?'#FFFFFF':'#121212'};
-  }, [themeId, mexicoPreferences.color]);
+  }, [themeId, sceneryAccent]);
   const context = useMemo(() => ({
     themeId,
-    mexicoPreferences,
-    async saveMexicoPreferences(preferences) {
-      await AsyncStorage.setItem(MEXICO_THEME_STORAGE_KEY, JSON.stringify(preferences));
-      setMexicoPreferences(preferences);
-    },
+    setSceneryAccent,
     COLORS: colors,
     styles: createStyles(colors),
     chooseTheme(id) {
-      setThemeId(id);
-      pendingSave.current = pendingSave.current
-        .then(() => AsyncStorage.setItem(THEME_STORAGE_KEY, id))
-        .catch(() => {});
+      const save = pendingSave.current.then(async () => {
+        await AsyncStorage.setItem(THEME_STORAGE_KEY, id);
+        setThemeId(id);
+        return true;
+      }).catch(() => false);
+      pendingSave.current = save;
+      return save;
     },
-  }), [colors, themeId, mexicoPreferences]);
+  }), [colors, themeId]);
   return <AppThemeContext.Provider value={context}>{children}<Modal visible={!!dialog} transparent animationType="fade" onRequestClose={()=>{if(dialog?.options?.cancelable){setDialog(null);dialog.options.onDismiss?.();}}}><View style={{flex:1,backgroundColor:'#000B',justifyContent:'center',padding:24}}><View accessibilityViewIsModal style={{backgroundColor:colors.white,borderColor:colors.green,borderWidth:2,borderRadius:24,padding:22,gap:12}}><Text style={{color:colors.green,fontSize:24,fontWeight:'800'}}>◇ {dialog?.title}</Text>{!!dialog?.message&&<ScrollView style={{maxHeight:260}}><Text style={{color:colors.navy,fontSize:16}}>{dialog.message}</Text></ScrollView>}{(dialog?.buttons?.length?dialog.buttons:[{text:'OK'}]).map((b,i)=><TouchableOpacity key={i} onPress={()=>{setDialog(null);b.onPress?.();}} style={{padding:14,borderRadius:16,borderWidth:1,borderColor:colors.green,backgroundColor:b.style==='cancel'?colors.bg:colors.white}}><Text style={{color:b.style==='destructive'?(colors.light?'#B42318':'#FF7777'):colors.navy,textAlign:'center',fontWeight:'700'}}>{b.text}</Text></TouchableOpacity>)}</View></View></Modal></AppThemeContext.Provider>;
 }
 

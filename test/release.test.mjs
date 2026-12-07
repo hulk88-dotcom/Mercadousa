@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 24', () => {
+test('Android keeps the existing package ID and advances to versionCode 25', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.11');
+  assert.equal(expo.version, '1.3.12');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 24);
+  assert.equal(expo.android.versionCode, 25);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -88,7 +88,7 @@ test('conversation queries load the associated listing title and photos', async 
   const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
   assert.match(app, /<ChatListingCard thread=\{thread\} say=\{say\} onOpen=\{setSelected\}/);
   const card = app.slice(app.indexOf('function ChatListingCard('), app.indexOf('function ConversationCard('));
-  assert.match(card, /const item=listing\|\|thread\.listing/);
+  assert.match(card, /listing===undefined\?thread\.listing:listing/);
   assert.match(card, /<ProductPhoto uri=\{item\.image_urls\?\.\[0\]\|\|item\.image\}/);
   assert.match(card, /\{item\.title\}/);
   assert.match(card, /money\(item\.price\)/);
@@ -211,22 +211,49 @@ test('each category has an optimized offline photograph with attribution', () =>
   }
 });
 
-test('Mexico rotates hourly through the catalog and restores manual and pinned preferences', async () => {
-  const { mexicoPhoto, readMexicoTheme, ROTATION_HOUR } = await import('../src/data/mexicoTheme.mjs');
-  const photos = JSON.parse(readFileSync(new URL('../src/data/mexicoPhotos.json', import.meta.url)));
+test('the free scenery catalog rotates through 100 unique photos and preserves preferences', async () => {
+  const { mexicoPhoto, readMexicoTheme, photosForCountry, ROTATION_INTERVAL } = await import('../src/data/mexicoTheme.mjs');
+  const mx = JSON.parse(readFileSync(new URL('../src/data/mexicoPhotos.json', import.meta.url)));
+  const us = JSON.parse(readFileSync(new URL('../src/data/usaPhotos.json', import.meta.url)));
+  const photos = mx.flatMap((photo,index)=>[photo,us[index]]);
   const defaults = readMexicoTheme('invalid', photos);
-  const start = Math.floor(Date.UTC(2026, 11, 5) / ROTATION_HOUR);
-  const cycle = Array.from({length: 50}, (_, index) => mexicoPhoto(photos, defaults, start + index).id);
-  assert.equal(new Set(cycle).size, 50);
-  assert.equal(mexicoPhoto(photos, defaults, start + 50).id, cycle[0]);
+  assert.equal(ROTATION_INTERVAL, 600_000);
+  assert.equal(defaults.enabled, true);
+  assert.equal(defaults.rotation, true);
+  assert.equal(us.length, 50);
+  for (const photo of us) {
+    assert.ok(photo.author && photo.descriptionEs && photo.descriptionEn && photo.licenseUrl);
+    assert.match(photo.license, /^(CC BY|CC0|Public domain)/);
+    assert.ok(readFileSync(new URL('../assets/usa/'+photo.id+'.jpg', import.meta.url)).length > 5000);
+  }
+  const start = Math.floor(Date.UTC(2026, 11, 5) / ROTATION_INTERVAL);
+  const cycle = Array.from({length: 100}, (_, index) => mexicoPhoto(photos, defaults, start + index));
+  assert.equal(new Set(cycle.map(photo=>photo.id)).size, 100);
+  assert.equal(mexicoPhoto(photos, defaults, start + 100).id, cycle[0].id);
+  assert.ok(cycle.slice(1).every((photo,index)=>photo.country!==cycle[index].country));
+  for (const country of ['us','mx']) {
+    assert.equal(photosForCountry(photos,country).length,50);
+    assert.equal(mexicoPhoto(photos,{...defaults,country},start).country,country);
+  }
   for (const mode of ['manual', 'pinned']) {
-    const preference = {enabled: true, mode, photoId: photos[7].id, color: '#bc09fa'};
+    const preference = {...defaults, mode, photoId: photos[7].id, color: '#bc09fa'};
     const restored = readMexicoTheme(JSON.stringify(preference), photos);
     assert.deepEqual(restored, {...preference, color: '#BC09FA'});
     assert.equal(mexicoPhoto(photos, restored, start).id, photos[7].id);
-    assert.equal(mexicoPhoto(photos, restored, start + 600).id, photos[7].id);
+    assert.equal(mexicoPhoto(photos, restored, start + 600, false).id, photos[7].id);
   }
+  const stopped = readMexicoTheme('{"enabled":false,"rotation":false}', photos);
+  assert.equal(stopped.enabled,false);
+  assert.equal(mexicoPhoto(photos,stopped,start),mexicoPhoto(photos,stopped,start+1));
+  assert.equal(mexicoPhoto(photos,defaults,start,false),mexicoPhoto(photos,defaults,start+1,false));
   assert.equal(readMexicoTheme('{"mode":"pinned","photoId":"removed-asset"}', photos).mode, 'auto');
+});
+
+test('conversation states are interpreted independently of a missing listing', async () => {
+  const { conversationState } = await import('../src/lib/releaseFeatures.mjs');
+  assert.equal(conversationState({listing:null}), 'active');
+  assert.equal(conversationState({listing:null,conversation_preferences:[{state:'deleted'}]}), 'deleted');
+  assert.equal(conversationState({listing:null,conversation_preferences:[{state:'archived'}]}), 'archived');
 });
 
 test('theme personalization accepts the full RGB range and keeps button text readable', async () => {

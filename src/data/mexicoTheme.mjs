@@ -1,4 +1,4 @@
-export const ROTATION_HOUR = 60 * 60 * 1000;
+export const ROTATION_INTERVAL = 10 * 60 * 1000;
 
 export function normalizeColor(value) {
   const hex = typeof value === 'string' ? value.trim().replace(/^#/, '') : '';
@@ -12,19 +12,29 @@ export function readMexicoTheme(raw, photos) {
   } catch {
     saved = null;
   }
-  const validPhoto = photos.some(photo => photo.id === saved?.photoId);
+  const country = ['mx', 'us'].includes(saved?.country) ? saved.country : 'both';
+  const available = photosForCountry(photos, country);
+  const validPhoto = available.some(photo => photo.id === saved?.photoId);
   return {
-    enabled: saved?.enabled === true,
+    enabled: saved?.enabled !== false,
+    rotation: saved?.rotation !== false,
+    country,
     mode: validPhoto && ['manual', 'pinned'].includes(saved.mode) ? saved.mode : 'auto',
-    photoId: validPhoto ? saved.photoId : photos[0]?.id,
+    photoId: validPhoto ? saved.photoId : available[0]?.id,
     color: normalizeColor(saved?.color),
   };
 }
 
-export function mexicoPhoto(photos, preferences, hour) {
-  const index = ((hour % photos.length) + photos.length) % photos.length;
-  return (preferences.mode === 'auto' ? null : photos.find(photo => photo.id === preferences.photoId))
-    || photos[index];
+export function photosForCountry(photos, country) {
+  return country === 'both' ? photos : photos.filter(photo => photo.country === country);
+}
+
+export function mexicoPhoto(photos, preferences, period, rotationAllowed = true) {
+  const available = photosForCountry(photos, preferences.country);
+  if (preferences.mode !== 'auto' || !preferences.rotation || !rotationAllowed) {
+    return available.find(photo => photo.id === preferences.photoId) ?? available[0];
+  }
+  return available[((period % available.length) + available.length) % available.length];
 }
 
 export function accentText(hex) {
