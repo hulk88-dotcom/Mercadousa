@@ -43,6 +43,7 @@ import { featuredOffer, featuredPrice, isFeatured, sortFeatured } from './src/da
 import { isSmsCode, normalizePhone } from './src/lib/phone.mjs';
 import { religiousImages } from './src/data/religiousImages';
 import { prayerArtwork, prayerCards } from './src/data/prayers.mjs';
+import { accountUser, isAccountLink } from './src/lib/guestAccess.mjs';
 import { conversationFields, conversationState, reviewPayload, sellerProfileFields, formatSellerRegistrationDate } from './src/lib/releaseFeatures.mjs';
 import { useMessageNotifications } from './src/lib/messageNotifications';
 const CATEGORIES = ['All', ...listingCategories, 'Professional Services'];
@@ -128,7 +129,8 @@ function Marketplace() {
     setLanguage(next);
     AsyncStorage.setItem('mercadousa.language', next).catch(()=>{});
   }
-  const [signedInUser, setUser] = useState(null);
+  const [sessionUser, setUser] = useState(null);
+  const signedInUser=accountUser(sessionUser);
   const [membership,setMembership]=useState(null);
   const [preview,setPreview]=useState(null);
   const [pendingPreview,setPendingPreview]=useState(null);
@@ -136,12 +138,13 @@ function Marketplace() {
   const benefitRecord=Array.isArray(rawBenefits)?rawBenefits[0]:rawBenefits;
   const isOwner=benefitRecord?.owner===true;
   const previewMode=isOwner&&preview?.userId===signedInUser?.id?preview?.mode:null;
-  const user=previewMode==='guest'?null:signedInUser;
+  const user=accountUser(signedInUser,previewMode);
   const {preferences:scenery,rotationAllowed,savePreferences} = useSceneryPreferences(user?.id);
   const period = useSceneryPeriod();
   const activeMexicoPhoto = scenery.enabled ? mexicoPhoto(sceneryPhotos,scenery,period,rotationAllowed) : null;
   const [sceneryOpen,setSceneryOpen] = useState(false);
   const [sceneryViewer,setSceneryViewer] = useState(null);
+  const [guestSceneryCountry,setGuestSceneryCountry] = useState(null);
   useEffect(()=>setSceneryAccent(scenery.color),[scenery.color,setSceneryAccent]);
   useEffect(()=>{setSceneryOpen(false);setSceneryViewer(null);},[user?.id]);
   const benefits=previewMode
@@ -164,8 +167,8 @@ function Marketplace() {
     return ()=>{active=false;sub.remove();};
   },[signedInUser?.id]);
   async function checkout(selection) {
+    if(!user){setSelected(null);return requestAccount();}
     if(previewMode)return Alert.alert(say('Modo de simulación','Preview mode'));
-    if(!user){setSelected(null);setAuthOpen(true);return;}
     if(checkoutBusy)return;
     setCheckoutBusy(true);
     try { await openCheckout(selection); }
@@ -190,7 +193,8 @@ function Marketplace() {
   async function saveChatLook(next){const id=user?.id;if(!id||lookOwner.current!==id){Alert.alert(say('Inicia sesión o espera un momento','Sign in or wait a moment'));return false;}try{await AsyncStorage.setItem('mercadousa.chatLook.'+id,JSON.stringify(next));if(lookOwner.current===id)setChatLook(next);return true;}catch{Alert.alert(say('No se pudieron guardar los cambios','Could not save changes'));return false;}}
 
   const [sellerId, setSellerId] = useState(null);
-  const [tab, setTab] = useState('home');
+  const [accountTab, setTab] = useState('home');
+  const tab = user ? accountTab : 'home';
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [homeMap,setHomeMap]=useState(false);
@@ -221,7 +225,8 @@ function Marketplace() {
   currentUserId.current = user?.id;
   const messageNotifications = useMessageNotifications(user?.id, async ({ conversationId, messageId }) => {
     const account = user?.id;
-    if (!account || typeof conversationId !== 'string') return;
+    if (!account) return requestAccount();
+    if (typeof conversationId !== 'string') return;
     const { data } = await supabase.from('conversations').select(conversationFields).eq('id', conversationId).maybeSingle();
     if (data && conversationState(data) !== 'deleted' && account === currentUserId.current && [data.buyer_id, data.seller_id].includes(account)) {
       readNotice({ id: messageId, conversation: data });
@@ -264,7 +269,7 @@ function Marketplace() {
   },[user?.id]);
   const unreadNotices=incoming.filter(m=>!seenNotices.includes(m.id)).length;
   function readNotice(m){
-    if (!user) return;
+    if (!user) return requestAccount();
     if (typeof m.id === 'string') {
       const next = [...new Set([...seenNoticeIds.current, m.id])];
       seenNoticeIds.current = next;
@@ -494,16 +499,21 @@ function Marketplace() {
       if (currentUserId.current === user.id) setFavorites((data||[]).map(x=>x.listing_id));
     });
   },[user?.id]);
-  async function removeListing(item){const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
-  function editListing(item){++locationRequest.current;setLocatingListing(false);setAutomaticLocation(null);setListingLocationOpen(false);setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
+  async function removeListing(item){if(!user)return requestAccount();const {error}=await supabase.from('listings').update({status:'sold'}).eq('id',item.id).eq('seller_id',user.id).select().single();if(error)return Alert.alert('Error',error.message);setListings(prev=>prev.filter(x=>x.id!==item.id));setSelected(null);}
+  function editListing(item){if(!user)return requestAccount();++locationRequest.current;setLocatingListing(false);setAutomaticLocation(null);setListingLocationOpen(false);setListingZip('');setPhoto((item.image_urls||[]).map(uri=>({uri,remote:true})));setEditing(item);setForm({title:item.title,price:String(item.price),description:item.description||'',city:item.city,state:item.state,category:item.category});setSelected(null);setCreateOpen(true);}
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ title: '', price: '', description: '', city: '', state: '', category: 'Other' });
   const [authOpen, setAuthDialogOpen] = useState(false);
   function setAuthOpen(open) {
-    if(open&&previewMode==='guest')return Alert.alert(say('Modo de simulación','Preview mode'));
+    if(open&&previewMode==='guest')return Alert.alert(say('Inicia sesión o regístrate','Sign in or register'));
     setAuthDialogOpen(open);
   }
+  function requestAccount() {
+    setAuthOpen(true);
+  }
+  const accountAccess = useRef(null);
+  accountAccess.current = {previewMode, requestAccount};
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phoneMode, setPhoneMode] = useState(false);
@@ -547,7 +557,14 @@ function Marketplace() {
 const [newPassword, setNewPassword] = useState('');
   const [photo, setPhoto] = useState([]);
   const [profilePage,setProfilePage]=useState(null);
-  useEffect(()=>{if(!user){setProfilePage(null);setThread(null);setMessageResult(null);setFavorites([]);setTab(prev=>prev==='favorites'||prev==='messages'?'home':prev);}},[user?.id]);
+  useEffect(()=>{
+    if(user)return;
+    setProfilePage(null);setThread(null);setMessageResult(null);setFavorites([]);setTab('home');
+    setSellerId(null);setSharing(null);setBoostInfo(false);setPublishNotice(null);setCreateOpen(false);
+    setAvatarOpen(false);setAvatarPreview(false);setEditing(null);setPhoto([]);
+    setForm({title:'',price:'',description:'',city:'',state:'',category:'Other'});
+    setSelected(null);
+  },[user?.id]);
   const profileParent=useRef(null);
   function openSettingsChild(page){profileParent.current='preferences';setProfilePage(page);}
   function backProfilePage(){const parent=profileParent.current;profileParent.current=null;setProfilePage(parent);}
@@ -784,7 +801,13 @@ const [newPassword, setNewPassword] = useState('');
       }
       return;
     }
-    if (!url || !url.startsWith('mercadousa://reset-password')) return;
+    if (isAccountLink(url)) {
+      const {data} = await supabase.auth.getSession();
+      const {previewMode, requestAccount} = accountAccess.current;
+      if (!accountUser(data.session?.user, previewMode)) requestAccount();
+      return;
+    }
+    if (typeof url !== 'string' || !/^mercadousa:\/\/reset-password(?:[?#]|$)/.test(url)) return;
 
     const params = new URLSearchParams(
       url.split('#')[1] || ''
@@ -823,6 +846,7 @@ const [newPassword, setNewPassword] = useState('');
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
+    let active = true;
     async function loadListings() {
       const { data, error } = await supabase
         .from('listings')
@@ -830,6 +854,7 @@ const [newPassword, setNewPassword] = useState('');
         .eq('status', 'active')
         .order('created_at', { ascending: false });
 
+      if (!active) return;
       if (error) {
         Alert.alert('Error', error.message);
         return;
@@ -839,6 +864,7 @@ const [newPassword, setNewPassword] = useState('');
     }
 
     loadListings();
+    return () => { active = false; };
   }, [user]);
   useEffect(() => { if (!isSupabaseConfigured) return; supabase.auth.getSession().then(({data})=>setUser(data.session?.user || null)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user || null)); return ()=>subscription.unsubscribe(); }, []);
   const [featuredClock, setFeaturedClock] = useState(Date.now);
@@ -895,6 +921,7 @@ const [newPassword, setNewPassword] = useState('');
   const publishingListing=useRef(false);
   const [publishing,setPublishing]=useState(false);
   async function publishListing() {
+    if(!user)return requestAccount();
     if(publishingListing.current)return;
     publishingListing.current=true;
     setPublishing(true);
@@ -907,7 +934,7 @@ const [newPassword, setNewPassword] = useState('');
         const { data, error: sessionError } =
       await supabase.auth.getUser();
 
-    if (sessionError || !data?.user) {
+    if (sessionError || !accountUser(data?.user, previewMode) || data.user.id !== currentUserId.current) {
       setUser(null);
       setCreateOpen(false);
       setAuthOpen(true);
@@ -964,6 +991,7 @@ image_urls: imageUrls, ...coords
   }
 
   function reportListing() {
+    if(!user)return requestAccount();
     Alert.alert(t.reportTitle, t.reportBody, [
       { text: t.cancel, style: 'cancel' },
       { text: t.sendReport, onPress: () => Alert.alert(t.thanks, t.reportReceived) }
@@ -1030,17 +1058,19 @@ image_urls: imageUrls, ...coords
           onPress={()=>chooseTheme(COLORS.light?'':LIGHT_THEME)} style={styles.themeToggle}>
           <SvgXml width={22} height={22} xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${COLORS.green}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${COLORS.light?'<path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4m11.2-11.2L19 5"/>'}</svg>`}/>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{if(!user){setAuthOpen(true);return;}setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${COLORS.green}" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="${COLORS.white}"/></svg>`}/></TouchableOpacity>
+        {user&&<><TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Ajustes','Settings')} onPress={()=>{if(!user){setAuthOpen(true);return;}setTab('profile');setProfilePage('preferences');}} style={{width:38,height:44,alignItems:'center',justifyContent:'center'}}><SvgXml width={25} height={25} xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${COLORS.green}" d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(1 0) scale(.88)"/><circle cx="11.6" cy="12.8" r="4" fill="${COLORS.white}"/></svg>`}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Notificaciones','Notifications')} onPress={()=>user?setNoticeOpen(true):setAuthOpen(true)} style={{padding:5}}>
 <Image source={require('./assets/notification-icon.png')} style={{width:25,height:25,tintColor:COLORS.green}} />
 {unreadNotices>0&&<View style={{position:'absolute',right:0,top:0,backgroundColor:'#C62828',borderRadius:10,minWidth:18,paddingHorizontal:3}}><Text style={{color:'#fff',fontSize:10,textAlign:'center'}}>{unreadNotices>99?'99+':unreadNotices}</Text></View>}
-</TouchableOpacity>
+</TouchableOpacity></>}
 <TouchableOpacity style={styles.langPill} onPress={()=>{if(benefits?.premium){setTab('profile');setProfilePage('settings');}else changeLanguage(language==='es'?'en':'es');}}>
           <Text style={styles.langText}>{language.toUpperCase()}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel={t.profile} onPress={() => setTab('profile')}>
+        {user?<TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel={t.profile} onPress={() => setTab('profile')}>
           <AvatarArt language={language} user={user} size={36} square/>
-        </TouchableOpacity>
+        </TouchableOpacity>:<TouchableOpacity accessibilityRole="button" onPress={requestAccount} style={styles.langPill}>
+          <Text style={styles.langText}>{say('Entrar','Sign in')}</Text>
+        </TouchableOpacity>}
       </View>
     </View>
   );
@@ -1048,6 +1078,7 @@ image_urls: imageUrls, ...coords
   const [sharing, setSharing] = useState(null);
 
   async function shareVia(channel) {
+    if(!user)return requestAccount();
     const link = publicListingUrl(sharing.id);
     try {
       if (channel === 'copy') {
@@ -1069,7 +1100,7 @@ image_urls: imageUrls, ...coords
     }
   }
 
-  const canShare = item => publicListingUrl(item.id) && item.status === 'active';
+  const canShare = item => user && publicListingUrl(item.id) && item.status === 'active';
   const sharePicker = sharing && (
     <View style={{flex:1,justifyContent:'center',backgroundColor:'#0009',padding:22}}>
       <View accessibilityViewIsModal style={[styles.profileBox,{gap:8}]}>
@@ -1099,9 +1130,9 @@ image_urls: imageUrls, ...coords
         {canShare(item) && <TouchableOpacity accessibilityRole="button" accessibilityLabel={say('Compartir publicación','Share listing')} style={[styles.heart,{right:45}]} onPress={() => setSharing(item)}>
           <ChatIcon name="share-social-outline" size={20} color={COLORS.green}/>
         </TouchableOpacity>}
-        <TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
+        {user&&<TouchableOpacity style={styles.heart} onPress={() => toggleFavorite(item.id)}>
           <Ionicons name={favorites.includes(item.id) ? 'heart' : 'heart-outline'} size={20} color={favorites.includes(item.id) ? '#E5484D' : COLORS.navy}/>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
       <View style={styles.cardInfo}>
         <Text style={styles.price}>{(Number(item.price)===0?say('GRATIS','FREE'):money(item.price))}</Text>
@@ -1119,12 +1150,16 @@ image_urls: imageUrls, ...coords
       {!fullChat&&(activeMexicoPhoto
         ? <MexicoPhotoBanner photo={activeMexicoPhoto} colors={COLORS} say={say} onOpen={()=>setSceneryViewer(activeMexicoPhoto)} height={tab==='home'?72:tab==='profile'?60:44}/>
         : <CountryArt id={themeId} height={tab==='home'?72:tab==='profile'?60:44} section={tab}/>)}
-      {sceneryOpen&&!profilePage&&<MexicoTheme key={user?.id||'guest'} preferences={scenery} onApply={savePreferences}
+      {user&&sceneryOpen&&!profilePage&&<MexicoTheme key={user?.id||'guest'} preferences={scenery} onApply={savePreferences}
         rotationAllowed={rotationAllowed} onClose={()=>setSceneryOpen(false)} colors={COLORS} say={say}/>}
       {sceneryViewer&&<SceneryViewer initialPhoto={sceneryViewer} photos={photosForCountry(sceneryPhotos,scenery.country)}
-        say={say} onClose={()=>setSceneryViewer(null)} onPin={photo=>{
+        say={say} onClose={()=>setSceneryViewer(null)} onPin={user ? photo=>{
           savePreferences({...scenery,mode:'pinned',photoId:photo.id}).catch(error=>Alert.alert(t.error,error.message));
-        }}/>}
+        } : undefined}/>}
+      {!user&&guestSceneryCountry&&<SceneryViewer
+        initialPhoto={photosForCountry(sceneryPhotos,guestSceneryCountry)[0]}
+        photos={photosForCountry(sceneryPhotos,guestSceneryCountry)}
+        say={say} onClose={()=>setGuestSceneryCountry(null)}/>}
       {tab === 'messages' ? (
   <View style={{flex:1,paddingHorizontal:16,paddingTop:thread?6:16,paddingBottom:thread?4:16,backgroundColor:thread?chatAppearance.background:undefined}}>
   {!thread&&<Text style={styles.sectionTitle}>{say('Mensajes','Messages')}</Text>}
@@ -1216,22 +1251,6 @@ image_urls: imageUrls, ...coords
     </TouchableOpacity>
     {visibleThreads.map(c=><ConversationCard onActions={()=>threadActions(c)} key={c.id} conversation={c} userId={user?.id} say={say} unread={incoming.filter(m=>m.conversation_id===c.id&&!seenNotices.includes(m.id)).length} onOpen={()=>{const next=[...new Set([...seenNoticeIds.current,...incoming.filter(m=>m.conversation_id===c.id).map(m=>m.id)])];seenNoticeIds.current=next;setSeenNotices(next);AsyncStorage.setItem('mercadousa.noticeSeen.'+user.id,JSON.stringify(next)).catch(()=>{});setThread(c);}}/>)}{!visibleThreads.length&&<Text style={styles.muted}>{say('Sin conversaciones','No conversations')}</Text>}</ScrollView>}
   </View>
-  ) : tab === 'profile' && !user ? (
-        <ScrollView contentContainerStyle={styles.page}>
-          {previewMode==='guest'&&<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>Alert.alert(say('Volver a Premium','Return to Premium'),say('Regresa a tu cuenta real y recupera sus beneficios. No se realizará ningún cobro.','Return to your actual account and restore its benefits. No charge will be made.'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Confirmar','Confirm'),onPress:()=>setPreview(null)}])}>
-            <Text style={styles.secondaryText}>{say('Salir de la simulación','Exit preview')}</Text>
-          </TouchableOpacity>}
-          <View style={[styles.profileBox,{gap:14,alignItems:'center',padding:24}]}>
-            <Ionicons name="person-circle-outline" size={72} color={COLORS.green}/>
-            <Text style={styles.sectionTitle}>{say('Bienvenido a MercadoUSA','Welcome to MercadoUSA')}</Text>
-            <Text style={[styles.bodyText,{textAlign:'center'}]}>{say('Explora productos como invitado. Crea una cuenta gratuita para comprar, vender y enviar mensajes.','Browse listings as a guest. Create a free account to buy, sell and message.')}</Text>
-            <TouchableOpacity style={[styles.primaryButton,{alignSelf:'stretch'}]} onPress={()=>setAuthOpen(true)}><Text style={styles.primaryText}>{t.signInRegister}</Text></TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setSceneryOpen(true)}>
-              <Text style={styles.secondaryText}>{say('México y EE. UU. hermosos','Beautiful Mexico & USA')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={()=>setTab('home')}><Text style={styles.secondaryText}>{say('Seguir explorando','Continue browsing')}</Text></TouchableOpacity>
-          </View>
-        </ScrollView>
       ) : tab === 'profile' ? (
         <ScrollView contentContainerStyle={styles.page}>
           <Text style={styles.sectionTitle}>{t.myAccount}</Text>
@@ -1561,6 +1580,15 @@ image_urls: imageUrls, ...coords
           {tab === 'home' && <>
             <Text style={styles.heroTitle}>{t.hero}</Text>
             <Text style={styles.heroSub}>{t.heroSub}</Text>
+            {!user&&<View style={{flexDirection:'row',gap:8,marginBottom:10}}>
+              {[['mx',say('Paisajes de México','Mexico landscapes')],['us',say('Paisajes de EE. UU.','U.S. landscapes')]].map(([country,label])=>
+                <TouchableOpacity key={country} accessibilityRole="button" style={[styles.categoryPill,{flex:1,alignItems:'center'}]} onPress={()=>setGuestSceneryCountry(country)}>
+                  <Text style={styles.categoryText}>{label}</Text>
+                </TouchableOpacity>)}
+            </View>}
+            {previewMode==='guest'&&<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={()=>Alert.alert(say('Volver a Premium','Return to Premium'),say('Regresa a tu cuenta real y recupera sus beneficios. No se realizará ningún cobro.','Return to your actual account and restore its benefits. No charge will be made.'),[{text:say('Cancelar','Cancel'),style:'cancel'},{text:say('Confirmar','Confirm'),onPress:()=>setPreview(null)}])}>
+              <Text style={styles.secondaryText}>{say('Salir de la simulación','Exit preview')}</Text>
+            </TouchableOpacity>}
 
             <View style={styles.searchBox}>
               <Ionicons name="search" size={19} color={COLORS.muted}/>
@@ -1600,13 +1628,13 @@ image_urls: imageUrls, ...coords
       
       {!fullChat&&<View style={styles.tabBar}>
         <Tab icon="home-outline" label={t.home} active={tab==='home'} onPress={() => setTab('home')}/>
-        <Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
+        {user&&<><Tab icon="heart-outline" label={t.saved} active={tab==='favorites'} onPress={() => user?setTab('favorites'):setAuthOpen(true)}/>
   <TouchableOpacity style={styles.sellButton} onPress={openCreateListing}><Ionicons name="add" size={27} color={COLORS.onAccent}/></TouchableOpacity>
         <Tab icon="chatbubble-ellipses-outline" label={t.messages} active={tab==='messages'} onPress={() => user?setTab('messages'):setAuthOpen(true)}/>
-        <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/>
+        <Tab icon="person-outline" label={t.profile} active={tab==='profile'} onPress={() => setTab('profile')}/></>}
       </View>}
 
-      <Modal visible={publishNotice!==null} transparent animationType="fade" onRequestClose={()=>setPublishNotice(null)}>
+      <Modal visible={!!user&&publishNotice!==null} transparent animationType="fade" onRequestClose={()=>setPublishNotice(null)}>
         <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.72)',justifyContent:'center',alignItems:'center',padding:24}}>
           <View accessibilityViewIsModal style={{width:'100%',maxWidth:420,backgroundColor:COLORS.white,borderColor:COLORS.green,borderWidth:1.5,borderRadius:22,padding:24,alignItems:'center'}}>
             <View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:COLORS.green,alignItems:'center',justifyContent:'center',marginBottom:18}}><Text style={{color:COLORS.green,fontSize:36,fontWeight:'800'}}>✓</Text></View>
@@ -1616,7 +1644,7 @@ image_urls: imageUrls, ...coords
           </View>
         </View>
       </Modal>
-      <Modal visible={noticeOpen} transparent animationType="slide" onRequestClose={()=>setNoticeOpen(false)}>
+      <Modal visible={!!user&&noticeOpen} transparent animationType="slide" onRequestClose={()=>setNoticeOpen(false)}>
 <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:20}}>
 <ScrollView style={{maxHeight:'85%',backgroundColor:COLORS.white,borderRadius:20}} contentContainerStyle={{padding:18}}>
 <Text style={{color:COLORS.green,fontSize:22,fontWeight:'800'}}>{say('Notificaciones','Notifications')}</Text>
@@ -1631,7 +1659,7 @@ image_urls: imageUrls, ...coords
 {incoming.map(m=><TouchableOpacity key={m.id} onPress={()=>readNotice(m)} style={{padding:14,borderBottomWidth:1,borderColor:COLORS.line}}><Text style={{color:COLORS.green,fontWeight:seenNotices.includes(m.id)?'400':'800'}}>{say('Mensaje recibido','Message received')}</Text><Text numberOfLines={2} style={styles.bodyText}>{m.body}</Text></TouchableOpacity>)}
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setNoticeOpen(false)}><Text style={styles.primaryText}>{say('Cerrar','Close')}</Text></TouchableOpacity>
 </ScrollView></View></Modal>
-<Modal visible={boostInfo&&!!selected} transparent animationType="fade" onRequestClose={()=>setBoostInfo(false)}>
+<Modal visible={!!user&&boostInfo&&!!selected} transparent animationType="fade" onRequestClose={()=>setBoostInfo(false)}>
 <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.8)',justifyContent:'center',padding:24}}>
 <View style={{backgroundColor:COLORS.white,borderColor:COLORS.green,borderWidth:1,borderRadius:22,padding:24}}>
 <Text style={{color:COLORS.green,fontSize:26,fontWeight:'900',textAlign:'center'}}>{say('Destaca tu producto','Boost your listing')}</Text>
@@ -1641,8 +1669,8 @@ image_urls: imageUrls, ...coords
 <Text style={{color:COLORS.muted,marginTop:18,textAlign:'center'}}>{say('Próximamente. Los pagos todavía no están disponibles.','Coming soon. Payments are not available yet.')}</Text>
 <TouchableOpacity style={styles.primaryButton} onPress={()=>setBoostInfo(false)}><Text style={styles.primaryText}>{say('Continuar gratis','Continue free')}</Text></TouchableOpacity>
 </View></View></Modal>
-<Modal visible={!!selected || !!sellerId} animationType="slide" onRequestClose={() => sharing?setSharing(null):sellerId?setSellerId(null):photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
-        {sharing ? sharePicker : sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} ownAccount={user?.id===sellerId?user:null} say={say}
+<Modal visible={!!selected || (!!user && !!sellerId)} animationType="slide" onRequestClose={() => sharing?setSharing(null):sellerId?setSellerId(null):photoIndex!==null?setPhotoIndex(null):setSelected(null)}>
+        {user && sharing ? sharePicker : user && sellerId ? <SellerProfile key={sellerId + ':' + (user?.id || '')} sellerId={sellerId} viewerId={user?.id} ownAccount={user?.id===sellerId?user:null} say={say}
           onClose={()=>setSellerId(null)} onSignIn={()=>{setSellerId(null);setSelected(null);setAuthOpen(true);}}/> : selected && (photoIndex!==null?<FullPhotoGallery photos={selected.image_urls?.length?selected.image_urls:[selected.image]} initialIndex={photoIndex} onClose={()=>setPhotoIndex(null)} closeLabel={say("Cerrar fotografías","Close photos")}/>:<SafeAreaView style={styles.modalSafe}>
           <ScrollView>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator>{(selected.image_urls?.length?selected.image_urls:[selected.image]).map((uri,i)=><TouchableOpacity key={i} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={say("Ampliar fotografía","Enlarge photo")} onPress={()=>uri&&setPhotoIndex(i)}><ProductPhoto key={i} uri={uri} style={[styles.detailImage,{width:require('react-native').Dimensions.get('window').width}]} resizeMode="contain" label={say("Sin fotografía","No photo")}/></TouchableOpacity>)}</ScrollView>
@@ -1651,15 +1679,15 @@ image_urls: imageUrls, ...coords
               <Text style={styles.detailPrice}>{(Number(selected.price)===0?say('GRATIS','FREE'):money(selected.price))}</Text>
               <Text style={styles.detailTitle}>{selected.title}</Text>
               <Text style={styles.location}><Ionicons name="location-outline"/> {selected.city}, {selected.state}</Text>
-              <View style={{flexDirection:'row',gap:12,marginVertical:12}}>
+              {user&&<View style={{flexDirection:'row',gap:12,marginVertical:12}}>
               <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1}]} onPress={()=>toggleFavorite(selected.id)}><Text style={styles.secondaryText}>{favorites.includes(selected.id)?'♥':'♡'} {say('Guardar','Save')}</Text></TouchableOpacity>
               {canShare(selected) && <TouchableOpacity accessibilityRole="button" style={[styles.secondaryButton,{flex:1,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8}]} onPress={() => setSharing(selected)}>
                 <ChatIcon name="share-social-outline" size={19} color={COLORS.green}/>
                 <Text style={styles.secondaryText}>{say('Compartir','Share')}</Text>
               </TouchableOpacity>}
-              </View>
+              </View>}
               {origin&&Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude)&&<Text style={styles.muted}>{Math.round(miles(origin,selected))} mi · {say('Distancia aproximada','Approximate distance')}</Text>}
-              {selected.seller_id&&user?.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
+              {user&&selected.seller_id&&user.id!==selected.seller_id&&<View style={{padding:14,borderWidth:1,borderColor:COLORS.green,borderRadius:14,marginVertical:12}}><Text style={styles.sectionTitle}>{say('Contactar al vendedor','Contact seller')}</Text><Text style={styles.bodyText}>{say('Hola, ¿sigue disponible?','Hi, is this still available?')}</Text><TouchableOpacity style={styles.primaryButton} onPress={()=>openThread(selected,say('Hola, ¿sigue disponible?','Hi, is this still available?'))}><Text style={styles.primaryText}>{say('Abrir mensaje','Open message')}</Text></TouchableOpacity></View>}
               <View style={{borderWidth:1.5,borderColor:COLORS.green,borderRadius:18,marginVertical:12,overflow:'hidden',backgroundColor:COLORS.bg}}>
                 <View style={{flexDirection:'row',alignItems:'center',gap:10,padding:14,borderBottomWidth:1,borderBottomColor:COLORS.line}}>
                   <Text accessibilityElementsHidden style={{color:COLORS.green,fontSize:24}}>▤</Text>
@@ -1668,22 +1696,22 @@ image_urls: imageUrls, ...coords
                 <View style={{padding:16,minHeight:65}}><Text style={[styles.bodyText,{margin:0,lineHeight:23}]}>{selected.description || t.noDescription}</Text></View>
               </View>
               <View style={styles.meetup}><Ionicons name="people-outline" size={22} color={COLORS.green}/><View style={{flex:1}}><Text style={styles.meetTitle}>{say('Entrega en persona','In-person pickup')}</Text><Text style={styles.muted}>{t.meetupSafety}</Text></View></View>
-              {selected.seller_id && <SellerSummary key={selected.seller_id} sellerId={selected.seller_id} say={say} onOpen={()=>setSellerId(selected.seller_id)}/>}
-              {selected.seller_id && user?.id !== selected.seller_id && Number(selected.price)>=0.50 && selected.category!=='Professional Services' && selected.status==='active' &&
+              {user && selected.seller_id && <SellerSummary key={selected.seller_id} sellerId={selected.seller_id} say={say} onOpen={()=>setSellerId(selected.seller_id)}/>}
+              {user && selected.seller_id && user.id !== selected.seller_id && Number(selected.price)>=0.50 && selected.category!=='Professional Services' && selected.status==='active' &&
                 <TouchableOpacity style={styles.primaryButton} disabled={checkoutBusy} onPress={()=>checkout({listingId:selected.id})}><Text style={styles.primaryText}>{say('Comprar','Buy')}</Text></TouchableOpacity>}
-              {selected.seller_id && user?.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
+              {user && selected.seller_id && user.id !== selected.seller_id && <TouchableOpacity style={styles.primaryButton} onPress={() => openThread(selected)}><Text style={styles.primaryText}>{t.messageSeller}</Text></TouchableOpacity>}
               {user && user.id===selected.seller_id && <><TouchableOpacity style={[styles.primaryButton,{borderWidth:1,borderColor:COLORS.green}]} onPress={()=>setBoostInfo(true)}><Text style={styles.primaryText}>{say(`Destacar publicación · ${featuredPrice}`,`Boost listing · ${featuredPrice}`)}</Text></TouchableOpacity><TouchableOpacity style={styles.primaryButton} onPress={()=>editListing(selected)}><Text style={styles.primaryText}>{say('Editar publicación','Edit listing')}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>Alert.alert(say('Retirar publicación','Remove listing'),say('Se retirará del catálogo','It will be removed from the catalog'),[{text:t.cancel},{text:say('Retirar','Remove'),onPress:()=>removeListing(selected)}])}><Text style={styles.secondaryText}>{say('Retirar publicación','Remove listing')}</Text></TouchableOpacity></>}
-              <TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>
+              {user&&<TouchableOpacity style={styles.reportButton} onPress={reportListing}><Text style={styles.reportText}>{t.reportListing}</Text></TouchableOpacity>}
             </View>
           </ScrollView>
         </SafeAreaView>)}
       </Modal>
 
-      <Modal visible={!!sharing && !selected && !sellerId} transparent animationType="fade" onRequestClose={() => setSharing(null)}>
-        {!selected && !sellerId && sharePicker}
+      <Modal visible={!!user && !!sharing && !selected && !sellerId} transparent animationType="fade" onRequestClose={() => setSharing(null)}>
+        {user && !selected && !sellerId && sharePicker}
       </Modal>
 
-      <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
+      <Modal visible={!!user&&createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
         <SafeAreaProvider style={{flex:1}}><SafeAreaView style={{flex:1,backgroundColor:COLORS.bg}} edges={["top","bottom","left","right"]}>
           <View style={{flex:1}}>
             <ScrollView style={{flex:1,height:0}} contentContainerStyle={[styles.formPage,{paddingBottom:24}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" nestedScrollEnabled showsVerticalScrollIndicator>
@@ -1764,7 +1792,7 @@ image_urls: imageUrls, ...coords
 )}
         </View></View>
       </Modal>
-          <Modal visible={resetOpen} animationType="slide" transparent onRequestClose={() => setResetOpen(false)}>
+          <Modal visible={!!user&&resetOpen} animationType="slide" transparent onRequestClose={() => setResetOpen(false)}>
   <View style={styles.overlay}>
     <View style={styles.authCard}>
       <Text style={styles.sectionTitle}>

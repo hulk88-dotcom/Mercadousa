@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 26', () => {
+test('Android keeps the existing package ID and advances to versionCode 27', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.13');
+  assert.equal(expo.version, '1.3.14');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 26);
+  assert.equal(expo.android.versionCode, 27);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -370,4 +370,31 @@ test('all ten bilingual Bible avatars are bundled and accepted by the public pro
       assert.equal(readFileSync(new URL(`../assets/${asset}`, import.meta.url)).readUInt16BE(), 0xffd8);
     }
   }
+});
+
+test('guest access distinguishes signed-out, anonymous, free, Premium and owner sessions', async () => {
+  const {accountUser} = await import('../src/lib/guestAccess.mjs');
+  assert.equal(accountUser(null), null);
+  assert.equal(accountUser({id: 'anonymous', is_anonymous: true}), null);
+  for (const role of ['free', 'premium', 'owner']) {
+    const user = {id: role, is_anonymous: false};
+    assert.equal(accountUser(user), user);
+    assert.equal(accountUser(user, 'guest'), null);
+    assert.equal(accountUser(user, 'free'), user);
+    assert.equal(accountUser(user, 'premium'), user);
+  }
+});
+
+test('direct account links are recognized without blocking listings or password recovery', async () => {
+  const {isAccountLink} = await import('../src/lib/guestAccess.mjs');
+  const {publicListingOrigin} = await import('../src/lib/publicListings.mjs');
+  for (const route of ['settings', 'notifications/1', 'profile/edit', 'messages/1', 'favorites',
+    'publish', 'premium?plan=annual', 'admin', '%70rofile', 'orders']) {
+    assert.equal(isAccountLink('mercadousa://' + route), true, route);
+    assert.equal(isAccountLink(publicListingOrigin + '/' + route), true, route);
+  }
+  for (const route of ['listing/ab5ab544-e552-415d-bf19-0e6c2e3eab0d', 'reset-password', '%']) {
+    assert.equal(isAccountLink('mercadousa://' + route), false, route);
+  }
+  assert.equal(isAccountLink('https://example.com/profile'), false);
 });

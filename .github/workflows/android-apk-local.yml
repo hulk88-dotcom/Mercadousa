@@ -2,7 +2,7 @@ name: Android APK local (EAS)
 on:
   workflow_dispatch:
   push:
-    branches: [mercadousa-1.3.13]
+    branches: [mercadousa-1.3.14]
 concurrency:
   group: signed-android-release
   cancel-in-progress: false
@@ -61,11 +61,11 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.1.8/MercadoUSA-1.1.8.apk" \
             --output "$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-      - name: Download the published 1.3.12 APK
+      - name: Download the published 1.3.13 APK
         run: |
           curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.12/MercadoUSA-1.3.12.apk" \
-            --output "$RUNNER_TEMP/MercadoUSA-1.3.12.apk"
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.3.13/MercadoUSA-1.3.13.apk" \
+            --output "$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
       - name: Configure Maven Central mirror for Gradle
         run: |
           curl --fail --silent --show-error --retry 3 --output /dev/null \
@@ -75,13 +75,13 @@ jobs:
       - name: Build signed APK locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
+        run: npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
       - name: Verify signing certificate and Android version
         run: |
           sdkmanager "build-tools;35.0.0"
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
           original_apk="$RUNNER_TEMP/MercadoUSA-1.1.8.apk"
-          release_apk="$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
+          release_apk="$RUNNER_TEMP/MercadoUSA-1.3.14.apk"
           certificate() {
             local report digest
             report=$("$build_tools/apksigner" verify --verbose --print-certs "$1") || return 1
@@ -94,7 +94,7 @@ jobs:
             printf '%s\n' "$digest"
           }
           original=$(certificate "$original_apk")
-          base_apk="$RUNNER_TEMP/MercadoUSA-1.3.12.apk"
+          base_apk="$RUNNER_TEMP/MercadoUSA-1.3.13.apk"
           base=$(certificate "$base_apk")
           current=$(certificate "$release_apk")
           expected=73012efee1de24d6c1658c0ae09f0008ecdbc0009d7ddf3060e1f621f42f8798
@@ -104,7 +104,7 @@ jobs:
           fi
           [[ "$base" == "$current" ]]
           base_badging=$("$build_tools/aapt" dump badging "$base_apk")
-          [[ "$base_badging" == *"name='com.tumarca.mercadousa' versionCode='25' versionName='1.3.12'"* ]]
+          [[ "$base_badging" == *"name='com.tumarca.mercadousa' versionCode='26' versionName='1.3.13'"* ]]
           if [[ "$original" != "$current" ]]; then
             echo "::error::The new APK does not match the previous MercadoUSA signing certificate"
             exit 1
@@ -119,10 +119,10 @@ jobs:
           echo "$release_package"
           [[ "$previous_package" == *"name='com.tumarca.mercadousa'"* ]]
           [[ "$release_package" == *"name='com.tumarca.mercadousa'"* ]]
-          [[ "$release_package" == *"versionName='1.3.13'"* ]]
+          [[ "$release_package" == *"versionName='1.3.14'"* ]]
           previous_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
           release_code=$(sed -n "s/.* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$release_package")
-          [[ "$previous_code" == 8 && "$release_code" == 26 ]]
+          [[ "$previous_code" == 8 && "$release_code" == 27 ]]
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -138,35 +138,34 @@ jobs:
           script: bash .github/scripts/check-android-upgrade.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadoUSA-1.3.13-Android
-          path: ${{ runner.temp }}/MercadoUSA-1.3.13.apk
+          name: MercadoUSA-1.3.14-Android
+          path: ${{ runner.temp }}/MercadoUSA-1.3.14.apk
           if-no-files-found: error
 
   publish:
     needs: apk
-    if: github.ref == 'refs/heads/mercadousa-1.3.13'
+    if: github.ref == 'refs/heads/mercadousa-1.3.14'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: MercadoUSA-1.3.13-Android
+          name: MercadoUSA-1.3.14-Android
       - name: Publish the verified APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=MercadoUSA-1.3.13.apk
+          apk=MercadoUSA-1.3.14.apk
           unzip -tq "$apk"
           sha256sum "$apk" > "$apk.sha256"
           cat > release-notes.md <<'NOTES'
-          - Toma una selfie o elige, recorta y confirma una foto personal. Puedes volver al avatar predeterminado.
-          - Elige entre diez nuevas imágenes con versículos bíblicos en español e inglés.
-          - Firma original verificada contra las APK de MercadoUSA 1.3.12 y 1.1.8.
+          - El modo invitado permite explorar el catálogo y ver paisajes. Las funciones de cuenta requieren iniciar sesión.
+          - Firma original verificada contra las APK de MercadoUSA 1.3.13 y 1.1.8.
           NOTES
-          if gh release view v1.3.13 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "La publicación v1.3.13 ya existe."
+          if gh release view v1.3.14 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "La publicación v1.3.14 ya existe."
           else
-            gh release create v1.3.13 "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title 'MercadoUSA 1.3.13' --notes-file release-notes.md
+            gh release create v1.3.14 "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title 'MercadoUSA 1.3.14' --notes-file release-notes.md
           fi
