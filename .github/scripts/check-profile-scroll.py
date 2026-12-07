@@ -39,6 +39,7 @@ uid = shell('stat', '-c', '%u', app_data)
 fixture = temp / 'RKStorage'
 with sqlite3.connect(fixture) as db:
     db.execute('CREATE TABLE catalystLocalStorage (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+    db.execute('PRAGMA user_version = 1')
     db.executemany('INSERT INTO catalystLocalStorage VALUES (?, ?)', [
         ('mercadousa.language', 'es'),
         ('sb-itglmzknizotwwmqiyyn-auth-token', json.dumps({
