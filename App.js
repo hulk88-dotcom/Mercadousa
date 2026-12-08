@@ -632,6 +632,7 @@ const [newPassword, setNewPassword] = useState('');
   const canBrowsePremiumAvatars=!!user&&benefits?.premium===true;
   const visibleAvatarGroup=premiumGroups.includes(avatarGroup)&&!canBrowsePremiumAvatars
     ? null : avatarGroup;
+  const showingPremiumAvatars=visibleAvatarGroup==='premium'&&premiumAvatarGroup==='avatars';
   const pendingPreset=pendingAvatar?.userId===user?.id ? pendingAvatar?.id : null;
   const canApplyPreset=!!pendingPreset&&(!requiresPremiumAvatar(pendingPreset)||canBrowsePremiumAvatars);
   function previewPreset(id) {
@@ -1305,7 +1306,7 @@ image_urls: imageUrls, ...coords
                       <TouchableOpacity accessibilityRole="button" disabled={savingPreset} onPress={()=>setPendingPersonalPhoto(null)} style={styles.secondaryButton}>
                         <Text style={styles.secondaryText}>{say('Volver a las imágenes','Back to images')}</Text>
                       </TouchableOpacity>
-                    </View>:canApplyPreset?<View style={{flex:1,justifyContent:'center',alignItems:'center',gap:10}}>
+                    </View>:canApplyPreset&&!showingPremiumAvatars?<View style={{flex:1,justifyContent:'center',alignItems:'center',gap:10}}>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>{say('Vista previa','Preview')}</Text>
                       <AvatarArt preset={pendingPreset} language={language} square contain
                         size={Math.min(380,avatarWindow.width-54,Math.max(100,avatarWindow.height-385))}/>
@@ -1313,9 +1314,10 @@ image_urls: imageUrls, ...coords
                         <Text style={styles.secondaryText}>{say('Volver a las imágenes','Back to images')}</Text>
                       </TouchableOpacity>
                     </View>:<>
-                      {visibleAvatarGroup==='premium'&&<AvatarChoices
-                        entries={premiumAvatarGroup==='abstracts'?premiumAbstracts:premiumAvatars}
-                        onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>}
+                      {showingPremiumAvatars?<PremiumAvatarChoices onChoose={previewPreset} language={language}
+                        selected={pendingPreset??user?.user_metadata?.avatar_preset} disabled={savingPreset}/>:
+                        visibleAvatarGroup==='premium'&&<AvatarChoices entries={premiumAbstracts}
+                          onChoose={previewPreset} language={language} compact selected={user?.user_metadata?.avatar_preset}/>}
                       {visibleAvatarGroup==='prayers' && <>
                         <Text accessibilityRole="header" style={styles.sectionTitle}>{say('10 oraciones predeterminadas','10 preset prayers')}</Text>
                         <AvatarChoices entries={prayerCards} onChoose={previewPreset} language={language} selected={user?.user_metadata?.avatar_preset}/>
@@ -1817,6 +1819,32 @@ function localizedAvatarArt(id,language) {
   const art=AVATAR_ART[id];
   return language==='en'&&Object.hasOwn(verseEnglish,id)
     ? verseEnglish[id].reduce((xml,[es,en])=>xml.replace(es,en),art) : art;
+}
+
+function PremiumAvatarChoices({onChoose,language,selected,disabled}) {
+  const { COLORS } = useContext(AppThemeContext);
+  const gold=COLORS.light?'#9A6B13':'#D4AF37';
+  return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'}}>
+    {premiumAvatars.map(({id,es,en,image})=>{
+      const label=language==='es'?es:en;
+      const isSelected=selected===id;
+      return <TouchableOpacity key={id} accessibilityRole="button" accessibilityLabel={label}
+        accessibilityState={{selected:isSelected,disabled}} disabled={disabled} onPress={()=>onChoose(id)}
+        style={{width:'32%',marginBottom:12,padding:3,borderRadius:10,
+          backgroundColor:isSelected?COLORS.bg:COLORS.white}}>
+        <View style={{width:'100%',aspectRatio:1,borderWidth:isSelected?3:1,borderColor:gold,
+          borderRadius:8,overflow:'hidden'}}>
+          <Image source={image} resizeMode="cover" style={{width:'100%',height:'100%'}}/>
+          {isSelected&&<View style={{position:'absolute',right:4,top:4,borderRadius:12,
+            backgroundColor:COLORS.white,padding:2}}>
+            <Ionicons name="checkmark-circle" size={20} color={gold}/>
+          </View>}
+        </View>
+        <Text style={{color:COLORS.navy,textAlign:'center',marginTop:6,fontSize:11,
+          fontWeight:isSelected?'800':'500'}}>{label}</Text>
+      </TouchableOpacity>;
+    })}
+  </View>;
 }
 
 function AvatarChoices({entries,onChoose,language,compact=false,selected}) {

@@ -27,6 +27,25 @@ export const premiumAbstracts = [
 ];
 
 export const premiumAvatars = [
+  { id: 'premium-vehicle-01', es: 'Lamborghini amarillo', en: 'Yellow Lamborghini', image: require('../../assets/premium-profile/premium-vehicle-01.jpg') },
+  { id: 'premium-vehicle-02', es: 'Ferrari rojo', en: 'Red Ferrari', image: require('../../assets/premium-profile/premium-vehicle-02.jpg') },
+  { id: 'premium-vehicle-03', es: 'Porsche 911 rosa metálico', en: 'Metallic pink Porsche 911', image: require('../../assets/premium-profile/premium-vehicle-03.jpg') },
+  { id: 'premium-vehicle-04', es: 'Mustang GT negro', en: 'Black Mustang GT', image: require('../../assets/premium-profile/premium-vehicle-04.jpg') },
+  { id: 'premium-vehicle-05', es: 'Corvette C8 blanco', en: 'White Corvette C8', image: require('../../assets/premium-profile/premium-vehicle-05.jpg') },
+  { id: 'premium-vehicle-06', es: 'Audi R8 morado', en: 'Purple Audi R8', image: require('../../assets/premium-profile/premium-vehicle-06.jpg') },
+  { id: 'premium-vehicle-07', es: 'Nissan GT-R azul', en: 'Blue Nissan GT-R', image: require('../../assets/premium-profile/premium-vehicle-07.jpg') },
+  { id: 'premium-vehicle-08', es: 'McLaren naranja', en: 'Orange McLaren', image: require('../../assets/premium-profile/premium-vehicle-08.jpg') },
+  { id: 'premium-vehicle-09', es: 'BMW M4 verde', en: 'Green BMW M4', image: require('../../assets/premium-profile/premium-vehicle-09.jpg') },
+  { id: 'premium-vehicle-10', es: 'Dodge Challenger SRT rojo', en: 'Red Dodge Challenger SRT', image: require('../../assets/premium-profile/premium-vehicle-10.jpg') },
+  { id: 'premium-vehicle-11', es: 'RAM 1500 negra', en: 'Black RAM 1500', image: require('../../assets/premium-profile/premium-vehicle-11.jpg') },
+  { id: 'premium-vehicle-12', es: 'Ford F-150 Raptor azul', en: 'Blue Ford F-150 Raptor', image: require('../../assets/premium-profile/premium-vehicle-12.jpg') },
+  { id: 'premium-vehicle-13', es: 'Chevrolet Silverado plateada', en: 'Silver Chevrolet Silverado', image: require('../../assets/premium-profile/premium-vehicle-13.jpg') },
+  { id: 'premium-vehicle-14', es: 'GMC Sierra roja', en: 'Red GMC Sierra', image: require('../../assets/premium-profile/premium-vehicle-14.jpg') },
+  { id: 'premium-vehicle-15', es: 'Toyota Tundra blanca', en: 'White Toyota Tundra', image: require('../../assets/premium-profile/premium-vehicle-15.jpg') },
+];
+
+// Existing profiles still reference these preset IDs.
+const legacyPremiumAvatars = [
   { id: 'premium-portrait-01', es: 'Retrato con hibiscos', en: 'Hibiscus portrait', image: require('../../assets/premium-profile/premium-portrait-01.jpg') },
   { id: 'premium-portrait-02', es: 'Caballero en azul', en: 'Gentleman in blue', image: require('../../assets/premium-profile/premium-portrait-02.jpg') },
   { id: 'premium-portrait-03', es: 'Zorro de otoño', en: 'Autumn fox', image: require('../../assets/premium-profile/premium-portrait-03.jpg') },
@@ -55,5 +74,5 @@ export const premiumAvatars = [
 ];
 
 export const premiumProfileImages = new Map(
-  [...premiumAbstracts, ...premiumAvatars].map(({ id, image }) => [id, image]),
+  [...premiumAbstracts, ...premiumAvatars, ...legacyPremiumAvatars].map(({ id, image }) => [id, image]),
 );

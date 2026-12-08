@@ -55,11 +55,11 @@ test('all ten landscapes are bundled and attributed, including Cancún', () => {
   }
 });
 
-test('Android keeps the existing package ID and advances to versionCode 30', () => {
+test('Android keeps the existing package ID and advances to versionCode 31', () => {
   const { expo } = JSON.parse(readFileSync(new URL('../app.json', import.meta.url)));
-  assert.equal(expo.version, '1.3.17');
+  assert.equal(expo.version, '1.3.18');
   assert.equal(expo.android.package, 'com.tumarca.mercadousa');
-  assert.equal(expo.android.versionCode, 30);
+  assert.equal(expo.android.versionCode, 31);
   assert.equal(expo.plugins.find(plugin => plugin[0] === 'expo-notifications')[1].defaultChannel, 'mercadousa-messages');
 });
 
@@ -337,10 +337,10 @@ test('bubble visibility and text contrast work in both light and dark chats', as
   }
 });
 
-test('Premium profile collections include 50 unique, optimized square images with bilingual labels', () => {
+test('Premium profile collections include 65 unique, optimized square images with bilingual labels', () => {
   const dir = new URL('../assets/premium-profile/', import.meta.url);
   const manifest = readFileSync(new URL('../src/data/premiumProfileImages.js', import.meta.url), 'utf8');
-  const entries = [...manifest.matchAll(/id: '(premium-(abstract|portrait)-\d{2})', es: '([^']+)', en: '([^']+)', image: require\('..\/..\/assets\/premium-profile\/([^']+)'\)/g)];
+  const entries = [...manifest.matchAll(/id: '(premium-(abstract|portrait|vehicle)-\d{2})', es: '([^']+)', en: '([^']+)', image: require\('..\/..\/assets\/premium-profile\/([^']+)'\)/g)];
   const hashes = new Set();
   let totalBytes = 0;
   for (const [, id, , es, en, file] of entries) {
@@ -353,18 +353,23 @@ test('Premium profile collections include 50 unique, optimized square images wit
       offset += 2 + image.readUInt16BE(offset + 2);
     }
     assert.equal(image.readUInt16BE(offset), 0xffc0);
-    assert.equal(image.readUInt16BE(offset + 5), 244);
-    assert.equal(image.readUInt16BE(offset + 7), 244);
+    const size = id.startsWith('premium-vehicle-') ? 316 : 244;
+    assert.equal(image.readUInt16BE(offset + 5), size);
+    assert.equal(image.readUInt16BE(offset + 7), size);
     hashes.add(createHash('sha256').update(image).digest('hex'));
     totalBytes += image.length;
   }
-  for (const collection of ['abstract', 'portrait']) {
-    const expected = Array.from({ length: 25 }, (_, index) => 'premium-' + collection + '-' + String(index + 1).padStart(2, '0'));
+  for (const [collection, length] of [['abstract', 25], ['portrait', 25], ['vehicle', 15]]) {
+    const expected = Array.from({ length }, (_, index) => 'premium-' + collection + '-' + String(index + 1).padStart(2, '0'));
     assert.deepEqual(entries.filter(entry => entry[2] === collection).map(entry => entry[1]), expected);
   }
   assert.deepEqual(entries.map(entry => entry[5]).sort(), readdirSync(dir).sort());
-  assert.equal(hashes.size, 50);
-  assert.ok(totalBytes < 1_200_000, 'Premium images should fit within 1.2 MB');
+  assert.equal(hashes.size, 65);
+  assert.ok(totalBytes < 1_350_000, 'Premium images should fit within 1.35 MB');
+  const selectable = manifest.split('export const premiumAvatars = [')[1].split('];')[0];
+  assert.deepEqual([...selectable.matchAll(/id: '([^']+)'/g)].map(match => match[1]),
+    entries.filter(entry => entry[2] === 'vehicle').map(entry => entry[1]));
+  assert.match(manifest, /\[\.\.\.premiumAbstracts, \.\.\.premiumAvatars, \.\.\.legacyPremiumAvatars\]/);
 });
 
 test('all ten bilingual Bible avatars are bundled and accepted by the public profile sync', () => {
